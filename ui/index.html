@@ -12,11 +12,12 @@
   --ink:#172033; --ink2:#4A5468; --ink3:#8790A3;
   --pri:#2F5BEA; --pri-d:#2449C4; --pri-soft:#EBF0FF;
   --ok:#14915A; --ok-soft:#E6F6EE; --err:#D33A2C; --err-soft:#FDECEA;
-  --warn:#B96A00; --warn-soft:#FFF4E0; --skip:#7C879B; --skip-soft:#EFF1F5;
-  --pdf:#D33A2C; --hwpx:#2F5BEA;
+  --warn:#B96A00; --warn-soft:#FFF4E0; --skip-soft:#EFF1F5;
+  --pdf:#D33A2C; --hwpx:#2F5BEA; --docx:#1E5AA8; --docx-soft:#E7EFFA; --txt:#4A5468; --merge:#7A3FD1; --merge-soft:#F2ECFD;
   --r:14px; --shadow:0 1px 2px rgba(20,32,60,.05),0 4px 16px rgba(20,32,60,.05);
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Pretendard","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -24,54 +25,58 @@ button:disabled{cursor:default;opacity:.45}
 input,select{font:inherit;color:inherit}
 svg{flex:none}
 .app{display:flex;flex-direction:column;height:100%}
+.sp{flex:1}
+.muted{color:var(--ink3)}
 
 /* header */
-.top{display:flex;align-items:center;gap:12px;padding:14px 22px;background:var(--card);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:12px;padding:13px 22px;background:var(--card);border-bottom:1px solid var(--line)}
 .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(140deg,#3E6BF5,#2246C0);display:grid;place-items:center;color:#fff;box-shadow:0 2px 6px rgba(47,91,234,.35)}
 .brand h1{margin:0;font-size:17px;font-weight:700;letter-spacing:-.2px}
 .brand p{margin:0;font-size:12px;color:var(--ink3)}
-.sp{flex:1}
-.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--skip-soft);color:var(--ink2)}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--skip-soft);color:var(--ink2);border:0}
 .pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
 .pill.ready{background:var(--ok-soft);color:var(--ok)}
 .pill.starting{background:var(--warn-soft);color:var(--warn)}
-.pill.starting i{animation:blink 1s infinite}
+.pill.starting i,.pill.watching i{animation:blink 1.4s infinite}
 .pill.error{background:var(--err-soft);color:var(--err)}
 .pill.mock{background:#F1EBFF;color:#6B3FD4}
+.pill.watching{background:#E8F5FB;color:#0D6E99}
 @keyframes blink{50%{opacity:.25}}
-.btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:13.5px;transition:background .12s,border-color .12s}
+.btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:13.5px;transition:background .12s,border-color .12s;white-space:nowrap}
 .btn:hover:not(:disabled){background:#F6F8FC;border-color:#D3DAE7}
 .btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
 .btn.pri:hover:not(:disabled){background:var(--pri-d)}
 .btn.ghost{border-color:transparent;background:transparent}
 .btn.ghost:hover:not(:disabled){background:#EEF1F6}
 .btn.sm{height:30px;padding:0 10px;font-size:12.5px;border-radius:8px}
+.btn.xs{height:26px;padding:0 8px;font-size:12px;border-radius:7px}
 .btn.danger{color:var(--err)}
 
 /* layout */
-.main{flex:1;overflow:auto;padding:18px 22px 22px;display:flex;flex-direction:column;gap:14px}
-.banner{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;border-radius:12px;font-size:13px;border:1px solid}
+.main{flex:1;overflow:auto;padding:16px 22px 18px;display:flex;flex-direction:column;gap:13px}
+#banners{display:flex;flex-direction:column;gap:8px}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:12px;font-size:13px;border:1px solid}
 .banner.warn{background:var(--warn-soft);border-color:#F3D9A9;color:#7A4A00}
 .banner.info{background:var(--pri-soft);border-color:#D2DCFB;color:#23409E}
 .banner.err{background:var(--err-soft);border-color:#F5C9C4;color:#8E2219}
-.banner b{font-weight:700}
 .banner .x{margin-left:auto;border:0;background:none;opacity:.6;padding:0 2px;font-size:16px;line-height:1}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
 
 /* drop zone */
-.drop{position:relative;display:flex;align-items:center;gap:22px;padding:22px 26px;border:2px dashed #C3CCDD;border-radius:var(--r);background:#FAFBFD;transition:border-color .15s,background .15s}
+.drop{display:flex;align-items:center;gap:20px;padding:18px 24px;border:2px dashed #C3CCDD;border-radius:var(--r);background:#FAFBFD;transition:border-color .15s,background .15s}
 .drop.over{border-color:var(--pri);background:var(--pri-soft)}
-.drop .ic{width:64px;height:64px;border-radius:16px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;color:var(--pri)}
-.drop h2{margin:0 0 3px;font-size:17px;letter-spacing:-.2px}
+.drop .ic{width:58px;height:58px;border-radius:15px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;color:var(--pri)}
+.drop h2{margin:0 0 2px;font-size:16.5px;letter-spacing:-.2px}
 .drop p{margin:0;color:var(--ink2);font-size:13px}
-.drop .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
-.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:12px;color:var(--ink2)}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:12px;color:var(--ink2);max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button.chip:hover{border-color:var(--pri);color:var(--pri)}
+.chip.on{border-color:#C9D6FB;background:#F5F8FF;color:#2449C4}
 .drop .acts{margin-left:auto;display:flex;gap:8px}
 
 /* progress */
-.prog{padding:16px 18px;display:flex;flex-direction:column;gap:11px}
-.prow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.prog{padding:14px 18px;display:flex;flex-direction:column;gap:10px}
+.prow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ptitle{font-weight:700;font-size:15px}
 .ptitle small{font-weight:500;color:var(--ink3);font-size:12.5px;margin-left:6px}
 .bar{height:9px;border-radius:99px;background:var(--line2);overflow:hidden;display:flex}
@@ -84,28 +89,31 @@ button.chip:hover{border-color:var(--pri);color:var(--pri)}
 .now .stuck{color:var(--warn);font-weight:600}
 
 /* list */
-.listcard{display:flex;flex-direction:column;min-height:260px;flex:1}
-.tabs{display:flex;align-items:center;gap:4px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.listcard{display:flex;flex-direction:column;min-height:240px;flex:1}
+.tabs{display:flex;align-items:center;gap:4px;padding:9px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .tab{border:0;background:none;padding:6px 11px;border-radius:8px;font-weight:600;color:var(--ink2);font-size:13px}
 .tab:hover{background:#F1F4F9}
 .tab.on{background:var(--pri-soft);color:var(--pri)}
 .tab em{font-style:normal;font-weight:600;color:var(--ink3);margin-left:3px;font-size:12px}
 .tab.on em{color:var(--pri)}
 .list{flex:1;overflow:auto;padding:4px 0 8px}
-.empty{padding:46px 20px;text-align:center;color:var(--ink3)}
+.empty{padding:40px 20px;text-align:center;color:var(--ink3)}
 .empty b{display:block;color:var(--ink2);font-size:14px;margin-bottom:4px}
 .group{padding:2px 0}
-.gh{display:flex;align-items:center;gap:8px;padding:9px 16px 5px;color:var(--ink2);font-size:12.5px;position:sticky;top:0;background:linear-gradient(#fff 85%,rgba(255,255,255,0))}
+.gh{display:flex;align-items:center;gap:8px;padding:9px 16px 5px;color:var(--ink2);font-size:12.5px;position:sticky;top:0;z-index:1;background:linear-gradient(#fff 85%,rgba(255,255,255,0))}
 .gh .gpath{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;max-width:70%}
-.gh .gcount{color:var(--ink3)}
 .gh .btn{margin-left:auto}
-.row{display:grid;grid-template-columns:22px minmax(0,1fr) 58px minmax(140px,320px) 48px 64px;align-items:center;gap:10px;padding:7px 16px 7px 20px;border-top:1px solid var(--line2);font-size:13px}
+.row{display:grid;grid-template-columns:22px minmax(0,1fr) 58px minmax(150px,340px) 48px 64px;align-items:center;gap:10px;padding:7px 16px 7px 20px;border-top:1px solid var(--line2);font-size:13px}
 .row:hover{background:#FAFBFD}
 .row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .row .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;color:var(--ink3)}
+.row .src-watch{display:inline-block;margin-left:6px;padding:0 6px;border-radius:5px;background:#E8F5FB;color:#0D6E99;font-size:10.5px;font-weight:700}
 .badge{justify-self:start;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;letter-spacing:.3px}
 .badge.pdf{color:var(--pdf);background:var(--err-soft)}
 .badge.hwpx{color:var(--hwpx);background:var(--pri-soft)}
+.badge.docx{color:var(--docx);background:var(--docx-soft)}
+.badge.txt{color:var(--txt);background:var(--skip-soft)}
+.badge.merge{color:var(--merge);background:var(--merge-soft)}
 .row .msg{font-size:12.5px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .secs{font-size:12px;color:var(--ink3);text-align:right}
 .row .acts{display:flex;gap:2px;justify-content:flex-end}
@@ -115,80 +123,114 @@ button.chip:hover{border-color:var(--pri);color:var(--pri)}
 .st-queued .sti{border:2px solid #CDD4E1}
 .st-running .sti{border:2px solid var(--pri-soft);border-top-color:var(--pri);animation:spin .8s linear infinite}
 .st-done .sti{background:var(--ok);color:#fff}
+.st-done.warn .sti{background:#E59B1C}
 .st-error .sti{background:var(--err);color:#fff}
 .st-skipped .sti,.st-canceled .sti{background:#C4CBD8;color:#fff}
 .st-error .msg{color:var(--err);font-weight:600}
 .st-done .msg{color:var(--ok)}
+.st-done.warn .msg{color:var(--warn);font-weight:600}
 .st-running .msg{color:var(--pri);font-weight:600}
+.row.merge{background:#FCFAFF}
 @keyframes spin{to{transform:rotate(360deg)}}
 .list[data-filter="active"] .row:not(.st-queued):not(.st-running),
 .list[data-filter="error"] .row:not(.st-error),
+.list[data-filter="warn"] .row:not(.warn),
 .list[data-filter="done"] .row:not(.st-done),
 .list[data-filter="skipped"] .row:not(.st-skipped):not(.st-canceled){display:none}
 .list[data-filter="active"] .group:not(:has(.st-queued,.st-running)),
 .list[data-filter="error"] .group:not(:has(.st-error)),
+.list[data-filter="warn"] .group:not(:has(.row.warn)),
 .list[data-filter="done"] .group:not(:has(.st-done)),
 .list[data-filter="skipped"] .group:not(:has(.st-skipped,.st-canceled)){display:none}
 
-/* drag overlay */
-.overlay{position:fixed;inset:0;background:rgba(32,58,140,.12);backdrop-filter:blur(1px);display:none;align-items:center;justify-content:center;z-index:40;pointer-events:none}
+.overlay{position:fixed;inset:0;background:rgba(32,58,140,.12);display:none;align-items:center;justify-content:center;z-index:40;pointer-events:none}
 .overlay.on{display:flex}
 .overlay div{background:#fff;border:2px dashed var(--pri);border-radius:18px;padding:26px 40px;font-weight:700;font-size:16px;color:var(--pri);box-shadow:0 10px 40px rgba(20,40,110,.18)}
 
 /* modal */
-.scrim{position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.scrim{position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;align-items:center;justify-content:center;z-index:50;padding:18px}
 .scrim.on{display:flex}
-.modal{width:min(640px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#fff;border-radius:18px;box-shadow:0 24px 70px rgba(10,20,50,.28);padding:24px 26px 20px}
+.modal{width:min(700px,100%);max-height:calc(100vh - 36px);overflow:auto;background:#fff;border-radius:18px;box-shadow:0 24px 70px rgba(10,20,50,.28);padding:22px 24px 18px}
 .modal h3{margin:0;font-size:19px;letter-spacing:-.3px}
 .modal .lead{margin:4px 0 0;color:var(--ink2);font-size:13px}
-.flist{margin:14px 0 0;border:1px solid var(--line);border-radius:12px;max-height:150px;overflow:auto}
-.flist div{display:flex;gap:10px;padding:7px 12px;font-size:12.5px;border-top:1px solid var(--line2)}
+.flist{margin:12px 0 0;border:1px solid var(--line);border-radius:12px;max-height:128px;overflow:auto}
+.flist div{display:flex;gap:10px;padding:6px 12px;font-size:12.5px;border-top:1px solid var(--line2)}
 .flist div:first-child{border-top:0}
 .flist .p{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;color:var(--ink2)}
 .flist .c{color:var(--ink);font-weight:600}
-.fmts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
-.fmt{position:relative;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:14px 14px 12px;transition:border-color .12s,box-shadow .12s,background .12s}
+.sect{margin-top:14px;font-size:12px;font-weight:700;color:var(--ink3);letter-spacing:.2px}
+.fmts{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:7px}
+.fmt{position:relative;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:13px;padding:12px 12px 10px;transition:border-color .12s,box-shadow .12s,background .12s}
 .fmt:hover{border-color:#B8C4DE}
 .fmt.on{border-color:var(--pri);background:#F7F9FF;box-shadow:0 0 0 3px rgba(47,91,234,.14)}
-.fmt .k{position:absolute;top:10px;right:11px;font-size:11px;color:var(--ink3);border:1px solid var(--line);border-radius:5px;padding:0 5px}
-.fmt b{display:block;font-size:16px;margin:8px 0 2px}
-.fmt span{font-size:12px;color:var(--ink2);line-height:1.4;display:block}
-.fmt .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px}
-.opts{margin-top:16px;display:flex;flex-direction:column;gap:10px;font-size:13px}
-.opt{display:flex;align-items:center;gap:9px;color:var(--ink2)}
-.opt select{height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:#fff}
+.fmt .k{position:absolute;top:9px;right:10px;font-size:11px;color:var(--ink3);border:1px solid var(--line);border-radius:5px;padding:0 5px;background:#fff}
+.fmt.on .k{background:var(--pri);border-color:var(--pri);color:#fff}
+.fmt b{display:block;font-size:15px;margin:7px 0 1px}
+.fmt span.d{font-size:11.5px;color:var(--ink2);line-height:1.4;display:block}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px}
+.box{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;background:#FBFCFE}
+.box.dim{opacity:.45;pointer-events:none}
+.opt{display:flex;align-items:center;gap:9px;color:var(--ink2);font-size:13px;flex-wrap:wrap}
+.opt select{height:30px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:#fff}
 .opt input[type=checkbox]{width:16px;height:16px;accent-color:var(--pri)}
-.mfoot{display:flex;align-items:center;gap:8px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line2)}
+.opt .muted{font-size:12px}
+.namepv{margin-top:12px;font-size:12.5px;color:var(--ink2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.namepv b{color:var(--ink);font-weight:700;word-break:break-all}
+.mfoot{display:flex;align-items:center;gap:8px;margin-top:16px;padding-top:13px;border-top:1px solid var(--line2)}
 .mfoot .hint{font-size:12px;color:var(--ink3)}
 .warnline{margin-top:10px;font-size:12.5px;color:var(--warn)}
 
 /* drawer */
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:#fff;border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(10,20,50,.12);transform:translateX(105%);transition:transform .2s ease;z-index:45;display:flex;flex-direction:column}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(470px,100%);background:#fff;border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(10,20,50,.12);transform:translateX(105%);transition:transform .2s ease;z-index:45;display:flex;flex-direction:column}
 .drawer.on{transform:none}
-.dh{display:flex;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+.dh{display:flex;align-items:center;padding:14px 20px 10px}
 .dh h3{margin:0;font-size:16px}
-.db{flex:1;overflow:auto;padding:6px 20px 24px}
+.dnav{display:flex;flex-wrap:wrap;gap:5px;padding:0 20px 10px;border-bottom:1px solid var(--line)}
+.dnav button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;color:var(--ink2)}
+.dnav button:hover{border-color:var(--pri);color:var(--pri)}
+.db{flex:1;overflow:auto;padding:4px 20px 30px;scroll-behavior:smooth}
 .sec{padding:14px 0;border-bottom:1px solid var(--line2)}
 .sec:last-child{border-bottom:0}
-.sec h4{margin:0 0 9px;font-size:13px;color:var(--ink)}
+.sec h4{margin:0 0 9px;font-size:13.5px;color:var(--ink);display:flex;align-items:center;gap:8px}
 .sec p.d{margin:6px 0 0;font-size:12px;color:var(--ink3);line-height:1.55}
-.radio{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px;color:var(--ink2)}
-.radio input{accent-color:var(--pri);width:15px;height:15px}
-.radio input[type=text]{width:110px;height:28px;border:1px solid var(--line);border-radius:7px;padding:0 8px;margin-left:4px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;background:#F6F8FB}
+.radio{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px;color:var(--ink2);flex-wrap:wrap}
+.radio input[type=radio],.radio input[type=checkbox]{accent-color:var(--pri);width:15px;height:15px}
+.txt{height:30px;border:1px solid var(--line);border-radius:8px;padding:0 9px;background:#fff;min-width:0}
+.txt.wide{width:100%}
+.txt:focus{outline:2px solid rgba(47,91,234,.25);border-color:var(--pri)}
+select.txt{padding:0 6px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;background:#F6F8FB;flex-wrap:wrap}
 .seg button{border:0;background:none;padding:5px 11px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--ink2)}
 .seg button.on{background:#fff;color:var(--pri);box-shadow:0 1px 3px rgba(20,32,60,.12)}
+.ftog{display:inline-flex;gap:4px;flex-wrap:wrap}
+.ftog button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:2px 8px;font-size:11.5px;font-weight:700;color:var(--ink3)}
+.ftog button.on{border-color:var(--pri);background:var(--pri-soft);color:var(--pri)}
+.tokbar{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.tokbar button{border:1px dashed #C3CCDD;background:#fff;border-radius:7px;padding:2px 8px;font-size:12px;color:var(--ink2)}
+.tokbar button.preset{border-style:solid;background:#F6F8FB}
+.tokbar button:hover{border-color:var(--pri);color:var(--pri)}
+.pv{margin-top:8px;padding:8px 10px;border-radius:9px;background:#F6F8FB;font-size:12.5px;color:var(--ink2)}
+.pv b{color:var(--ink);word-break:break-all}
+.subbox{margin:4px 0 6px 24px;display:flex;flex-direction:column;gap:6px}
+.subbox.off{display:none}
 .kv{font-size:12px;color:var(--ink3);word-break:break-all}
 .kv b{color:var(--ink2);font-weight:600}
+details summary{cursor:pointer;font-size:12.5px;color:var(--ink2);margin-top:8px}
 code{font-family:Consolas,"D2Coding",monospace;font-size:11.5px;background:#F2F4F8;padding:1px 5px;border-radius:5px}
 a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
+.wlist{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.witem{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.witem.off{opacity:.55}
+.witem .wp{font-size:12.5px;font-weight:600;word-break:break-all}
+.witem .wr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--ink2)}
+.addw{border:1px dashed #C3CCDD;border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:7px;background:#FBFCFE}
 
 /* toasts */
-.toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:60;max-width:420px}
+.toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:60;max-width:440px}
 .toast{background:#1C2436;color:#fff;padding:11px 14px;border-radius:12px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.22);animation:tin .18s ease;line-height:1.45}
 .toast.ok{background:#11713F} .toast.err{background:#A82A1E} .toast.warn{background:#8A5200}
 @keyframes tin{from{opacity:0;transform:translateY(8px)}}
-.foot{padding:0 22px 10px;font-size:11.5px;color:var(--ink3);display:flex;gap:10px}
+.foot{padding:0 22px 9px;font-size:11.5px;color:var(--ink3);display:flex;gap:10px}
 </style>
 </head>
 <body>
@@ -199,9 +241,10 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
     </div>
     <div class="brand">
       <h1>HWP 변환기</h1>
-      <p>한글 문서를 PDF·HWPX로 바꿔 원본 폴더에 바로 저장</p>
+      <p>한글 문서를 PDF·HWPX·DOCX·TXT로 바꿔 원본 폴더에 바로 저장</p>
     </div>
     <div class="sp"></div>
+    <button id="watchPill" class="pill" title="감시 폴더 설정" hidden><i></i><span></span></button>
     <span id="engine" class="pill" title=""><i></i><span>한글 대기</span></span>
     <button class="btn ghost" id="btnSettings" title="설정">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -214,33 +257,30 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
 
     <section class="drop" id="drop">
       <div class="ic">
-        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/></svg>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/></svg>
       </div>
-      <div>
+      <div style="min-width:0">
         <h2>HWP 파일이나 폴더를 여기에 끌어다 놓으세요</h2>
-        <p id="dropHint">여러 폴더의 파일을 한꺼번에 넣어도 각 문서가 있던 폴더에 저장됩니다.</p>
+        <p id="dropHint"></p>
         <div class="meta">
-          <button class="chip" id="chipFmt" title="변환 형식 설정">형식: 매번 묻기</button>
-          <button class="chip" id="chipSave" title="저장 위치 설정">저장: 원본 폴더</button>
-          <button class="chip" id="chipConflict" title="같은 이름 파일 처리">같은 이름: 건너뛰기</button>
+          <button class="chip" data-goto="secFmt" id="chipFmt"></button>
+          <button class="chip" data-goto="secSave" id="chipSave"></button>
+          <button class="chip" data-goto="secName" id="chipName"></button>
+          <button class="chip" data-goto="secPdf" id="chipPdf"></button>
         </div>
       </div>
       <div class="acts">
-        <button class="btn" id="btnFiles">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>파일 선택</button>
-        <button class="btn" id="btnFolder">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>폴더 선택</button>
+        <button class="btn" id="btnFiles"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>파일 선택</button>
+        <button class="btn" id="btnFolder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>폴더 선택</button>
       </div>
     </section>
 
-    <section class="card prog" id="prog">
+    <section class="card prog">
       <div class="prow">
         <div class="ptitle" id="ptitle">변환 대기 중<small id="psub"></small></div>
         <div class="sp"></div>
-        <button class="btn sm" id="btnCancel" disabled>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>남은 작업 중지</button>
-        <button class="btn sm" id="btnRetry" disabled>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>실패 다시 시도</button>
+        <button class="btn sm" id="btnCancel" disabled><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>남은 작업 중지</button>
+        <button class="btn sm" id="btnRetry" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>실패 다시 시도</button>
         <button class="btn sm" id="btnClear" disabled>완료 항목 지우기</button>
         <button class="btn sm ghost" id="btnLogs" title="변환 기록(CSV) 폴더 열기">기록</button>
       </div>
@@ -248,6 +288,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
       <div class="prow">
         <div class="counts">
           <span><i style="background:var(--ok)"></i>완료 <b id="cDone">0</b></span>
+          <span><i style="background:#E59B1C"></i>확인 필요 <b id="cWarn">0</b></span>
           <span><i style="background:#B5BDCC"></i>건너뜀 <b id="cSkip">0</b></span>
           <span><i style="background:var(--err)"></i>실패 <b id="cErr">0</b></span>
           <span><i style="background:var(--line)"></i>대기 <b id="cQueue">0</b></span>
@@ -262,6 +303,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
         <button class="tab on" data-f="all">전체<em id="tAll">0</em></button>
         <button class="tab" data-f="active">진행 중<em id="tActive">0</em></button>
         <button class="tab" data-f="done">완료<em id="tDone">0</em></button>
+        <button class="tab" data-f="warn">확인 필요<em id="tWarn">0</em></button>
         <button class="tab" data-f="error">실패<em id="tErr">0</em></button>
         <button class="tab" data-f="skipped">건너뜀·중지<em id="tSkip">0</em></button>
       </div>
@@ -270,7 +312,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
       </div>
     </section>
   </main>
-  <div class="foot"><span id="ver">v1.0.0</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
+  <div class="foot"><span id="ver">v1.1.0</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
 </div>
 
 <div class="overlay" id="overlay"><div>여기에 놓으면 변환 목록에 추가합니다</div></div>
@@ -283,21 +325,24 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
     <div class="flist" id="mFolders"></div>
     <div class="warnline" id="mWarn" hidden></div>
     <div id="mBody">
-      <div class="fmts" id="mFmts">
-        <button class="fmt" data-fmt="pdf"><span class="k">1</span><span class="tag" style="color:var(--pdf);background:var(--err-soft)">PDF</span><b>PDF로 변환</b><span>보기·제출용. 어느 PC에서나 같은 모양으로 열립니다.</span></button>
-        <button class="fmt" data-fmt="hwpx"><span class="k">2</span><span class="tag" style="color:var(--hwpx);background:var(--pri-soft)">HWPX</span><b>HWPX로 변환</b><span>한글 개방형 표준 형식. 계속 편집할 문서용.</span></button>
-        <button class="fmt" data-fmt="both"><span class="k">3</span><span class="tag" style="color:var(--ink2);background:var(--skip-soft)">PDF + HWPX</span><b>둘 다</b><span>문서마다 PDF와 HWPX를 모두 만듭니다.</span></button>
+      <div class="sect">변환 형식 (여러 개 고를 수 있음)</div>
+      <div class="fmts" id="mFmts"></div>
+      <div class="box" id="mPdfBox">
+        <label class="opt"><input type="checkbox" id="mMerge"> 폴더별 합본 PDF도 만들기 <span class="muted" id="mMergeHint"></span></label>
+        <label class="opt"><input type="checkbox" id="mWm"> 워터마크 넣기 <span class="muted" id="mWmHint"></span></label>
+        <label class="opt"><input type="checkbox" id="mProtect"> 인쇄·복사 제한 <span class="muted" id="mProtectHint"></span></label>
       </div>
-      <div class="opts">
+      <div class="box" style="background:#fff">
         <label class="opt" id="mRecWrap"><input type="checkbox" id="mRec"> 하위 폴더 안의 문서까지 포함</label>
         <label class="opt">같은 이름의 결과 파일이 이미 있으면
           <select id="mConflict"><option value="skip">건너뛰기</option><option value="rename">새 이름으로 저장 (파일명 (1))</option><option value="overwrite">덮어쓰기</option></select>
         </label>
-        <label class="opt"><input type="checkbox" id="mRemember"> 다음부터 묻지 않고 이 형식으로 바로 변환 <span style="color:var(--ink3)">(설정에서 다시 바꿀 수 있음)</span></label>
+        <label class="opt"><input type="checkbox" id="mRemember"> 다음부터 묻지 않고 이 형식으로 바로 변환 <span class="muted">(설정에서 다시 바꿀 수 있음)</span></label>
       </div>
+      <div class="namepv">저장 이름 예: <b id="mNamePv"></b> <a class="lnk" data-goto="secName">이름 규칙 바꾸기</a></div>
     </div>
     <div class="mfoot">
-      <span class="hint" id="mHint">1·2·3으로 고르고 Enter로 시작</span>
+      <span class="hint" id="mHint">1~4로 형식 켜고 끄기 · Enter로 시작</span>
       <div class="sp"></div>
       <button class="btn" id="mCancel">취소</button>
       <button class="btn pri" id="mStart">변환 시작</button>
@@ -308,39 +353,114 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
 <!-- 설정 -->
 <aside class="drawer" id="drawer" aria-label="설정">
   <div class="dh"><h3>설정</h3><div class="sp"></div><button class="btn ghost sm" id="dClose">닫기</button></div>
-  <div class="db">
-    <div class="sec">
+  <div class="dnav" id="dnav">
+    <button data-goto="secFmt">형식</button><button data-goto="secSave">저장 위치</button><button data-goto="secName">파일 이름</button>
+    <button data-goto="secPdf">PDF 옵션</button><button data-goto="secMerge">합본</button><button data-goto="secWatch">감시 폴더</button>
+    <button data-goto="secEtc">기타</button><button data-goto="secSec">보안 창</button>
+  </div>
+  <div class="db" id="db">
+    <div class="sec" id="secFmt">
       <h4>변환 형식</h4>
-      <div class="seg" id="sAsk">
-        <button data-v="ask">매번 묻기</button><button data-v="pdf">항상 PDF</button><button data-v="hwpx">항상 HWPX</button><button data-v="both">항상 둘 다</button>
-      </div>
-      <p class="d">‘매번 묻기’는 파일을 넣을 때마다 형식 선택 창을 띄웁니다.</p>
+      <div class="seg" id="sAsk"><button data-v="ask">매번 묻기</button><button data-v="fixed">묻지 않고 바로 변환</button></div>
+      <div class="radio" id="sFixedWrap" style="margin-top:8px">바로 변환할 형식 <span class="ftog" id="sFixed"></span></div>
+      <p class="d">‘매번 묻기’는 파일을 넣을 때마다 형식 선택 창을 띄웁니다. 감시 폴더는 폴더마다 정한 형식을 씁니다.</p>
     </div>
-    <div class="sec">
+
+    <div class="sec" id="secSave">
       <h4>저장 위치</h4>
       <label class="radio"><input type="radio" name="sSave" value="same"> 원본 문서와 같은 폴더</label>
-      <label class="radio"><input type="radio" name="sSave" value="sub"> 원본 폴더 안의 하위 폴더 <input type="text" id="sSub" maxlength="40"></label>
-      <p class="d">파일 이름은 원본과 같고 확장자만 바뀝니다. 예) 명세서.hwp → 명세서.pdf</p>
-    </div>
-    <div class="sec">
-      <h4>같은 이름의 결과 파일이 있을 때</h4>
+      <label class="radio"><input type="radio" name="sSave" value="sub"> 원본 폴더 안의 하위 폴더 <input type="text" class="txt" id="sSub" maxlength="40" style="width:110px"></label>
+      <h4 style="margin-top:12px">같은 이름의 결과 파일이 있을 때</h4>
       <div class="seg" id="sConflict"><button data-v="skip">건너뛰기</button><button data-v="rename">새 이름</button><button data-v="overwrite">덮어쓰기</button></div>
       <p class="d">‘건너뛰기’면 같은 폴더를 다시 넣어도 이미 변환한 문서는 다시 만들지 않습니다.</p>
     </div>
-    <div class="sec">
-      <h4>찾기 · 변환</h4>
+
+    <div class="sec" id="secName">
+      <h4>파일 이름 규칙</h4>
+      <input type="text" class="txt wide" id="sPattern" spellcheck="false">
+      <div class="tokbar" id="tokbar">
+        <button data-tok="{이름}">+ 원래 이름</button><button data-tok="{사건번호}">+ 사건번호</button><button data-tok="{날짜}">+ 날짜</button><button data-tok="{폴더}">+ 폴더 이름</button>
+      </div>
+      <div class="tokbar">
+        <button class="preset" data-p="{이름}">원래 이름 그대로</button><button class="preset" data-p="{이름}_제출용">이름_제출용</button><button class="preset" data-p="{사건번호}_{이름}">사건번호_이름</button><button class="preset" data-p="{날짜}_{이름}">날짜_이름</button>
+      </div>
+      <div class="radio" style="margin-top:8px">날짜 형식
+        <select class="txt" id="sDate"><option value="YYYYMMDD">20261215</option><option value="YYMMDD">261215</option><option value="YYYY-MM-DD">2026-12-15</option></select>
+      </div>
+      <div class="pv" id="sNamePv"></div>
+      <details><summary>사건번호를 찾는 규칙 (고급)</summary>
+        <div class="radio"><input type="text" class="txt wide" id="sCase" spellcheck="false"></div>
+        <div class="radio"><button class="btn xs" id="sCaseReset">기본값으로</button></div>
+        <p class="d">파일 이름 → 상위 폴더 이름 순으로 찾습니다. 기본 규칙은 <code>SP26-144</code>, <code>25OP0627US</code>, <code>10-2024-0141750</code> 같은 형식을 찾습니다. 못 찾으면 빈칸이 되고 앞뒤 구분자도 함께 빠집니다.</p>
+      </details>
+    </div>
+
+    <div class="sec" id="secPdf">
+      <h4>PDF 옵션</h4>
+      <label class="radio"><input type="checkbox" id="sWm"> 워터마크 넣기</label>
+      <div class="subbox" id="sWmBox">
+        <div class="radio">문구 <input type="text" class="txt" id="sWmText" style="flex:1" maxlength="60"></div>
+        <div class="radio">위치 <span class="seg" id="sWmPos"><button data-v="diagonal">가운데 대각선</button><button data-v="top-right">오른쪽 위</button><button data-v="bottom">아래 가운데</button></span></div>
+        <div class="radio">진하기 <input type="range" id="sWmOp" min="5" max="50" step="1" style="flex:1"> <b id="sWmOpV">15%</b></div>
+        <p class="d" style="margin:0">문구에도 <code>{사건번호}</code> <code>{날짜}</code>를 쓸 수 있습니다. 예) 검토용 {사건번호}</p>
+      </div>
+      <label class="radio"><input type="checkbox" id="sProt"> 인쇄·복사 제한 (보안 PDF)</label>
+      <div class="subbox" id="sProtBox">
+        <label class="radio"><input type="checkbox" id="sProtPrint"> 인쇄는 허용</label>
+        <label class="radio"><input type="checkbox" id="sProtCopy"> 글자 복사는 허용</label>
+        <div class="radio">권한 암호 <input type="password" class="txt" id="sProtPw" placeholder="비워 두면 임의 암호" autocomplete="new-password" style="flex:1"></div>
+        <p class="d" style="margin:0">PDF를 열 때는 암호가 필요 없고 인쇄·복사·편집만 막습니다. 권한 암호를 비워 두면 아무도 제한을 풀 수 없으니 원본 HWP를 보관하세요. 권한 암호는 이 PC의 설정 파일에 저장됩니다.</p>
+      </div>
+      <label class="radio"><input type="checkbox" id="sVerify"> 쪽수 확인 — 한글 쪽수와 PDF 쪽수가 다르면 ‘확인 필요’로 표시</label>
+    </div>
+
+    <div class="sec" id="secMerge">
+      <h4>폴더별 PDF 합본</h4>
+      <label class="radio"><input type="checkbox" id="sMerge"> 형식 선택 창에서 합본을 기본으로 켜 두기</label>
+      <div class="radio">합본 이름 <input type="text" class="txt" id="sMergeName" style="flex:1" spellcheck="false"></div>
+      <div class="radio">합치는 순서 <input type="text" class="txt" id="sMergeOrder" style="flex:1"></div>
+      <label class="radio"><input type="checkbox" id="sMergeBm"> 문서별 책갈피 넣기</label>
+      <div class="pv" id="sMergePv"></div>
+      <p class="d">같은 폴더에서 PDF가 2개 이상 만들어지면 한 파일로 합칩니다. 이름에 앞쪽 낱말이 든 문서부터 놓고, 나머지는 이름순입니다. 이미 있던 PDF(건너뛴 문서)도 함께 넣습니다.</p>
+    </div>
+
+    <div class="sec" id="secWatch">
+      <h4>감시 폴더 <span class="pill" id="sWatchState" style="font-size:11.5px;padding:2px 9px"></span></h4>
+      <div class="radio"><label class="radio" style="padding:0"><input type="checkbox" id="sWatchOn"> 감시 켜기</label>
+        <span class="sp"></span>확인 주기 <select class="txt" id="sWatchInt"><option value="5">5초</option><option value="10">10초</option><option value="30">30초</option><option value="60">1분</option></select></div>
+      <div class="wlist" id="sWatchList"></div>
+      <div class="addw">
+        <div class="radio" style="padding:0"><button class="btn xs" id="wPick">감시할 폴더 선택</button> <span class="kv" id="wPath">선택한 폴더 없음</span></div>
+        <div class="radio" style="padding:0">형식 <span class="ftog" id="wFmts"></span></div>
+        <label class="radio" style="padding:0"><input type="checkbox" id="wRec"> 하위 폴더까지 감시</label>
+        <label class="radio" style="padding:0"><input type="checkbox" id="wExisting"> 지금 폴더에 있는 문서도 변환 (끄면 앞으로 들어오는 문서만)</label>
+        <div><button class="btn pri xs" id="wAdd" disabled>감시 폴더 추가</button></div>
+      </div>
+      <label class="radio" style="margin-top:8px"><input type="checkbox" id="sAuto"> 윈도우를 켤 때 HWP 변환기 자동 실행 (최소화 상태)</label>
+      <p class="d">감시는 이 앱이 켜져 있는 동안만 동작합니다. 창을 닫지 말고 최소화해 두세요. 원본을 고쳐 저장하면 결과 파일을 새로 만들어 덮어씁니다. 감시 폴더 결과에도 파일 이름 규칙과 PDF 옵션(워터마크·인쇄 제한)이 적용됩니다.</p>
+    </div>
+
+    <div class="sec" id="secEtc">
+      <h4>기타</h4>
+      <div class="radio">멈춘 문서 건너뛰기
+        <select class="txt" id="sTimeout"><option value="0">끄기</option><option value="60">60초</option><option value="120">2분</option><option value="180">3분</option><option value="300">5분</option></select>
+      </div>
+      <p class="d" style="margin:0 0 6px">한 문서가 이 시간보다 오래 걸리면 이 앱이 띄운 한글만 강제로 닫고 다음 문서로 넘어갑니다. 사용 중인 다른 한글 창은 건드리지 않습니다.</p>
       <label class="radio"><input type="checkbox" id="sRec"> 폴더를 넣으면 하위 폴더까지 찾기</label>
-      <label class="radio"><input type="checkbox" id="sHwpx"> HWPX 파일도 PDF 변환 대상에 넣기</label>
+      <label class="radio"><input type="checkbox" id="sHwpx"> HWPX 파일도 PDF·DOCX·TXT 변환 대상에 넣기</label>
       <label class="radio"><input type="checkbox" id="sHide"> 변환하는 동안 한글 창 숨기기</label>
       <label class="radio"><input type="checkbox" id="sBeep"> 모두 끝나면 알림음</label>
+      <div class="radio">TXT 글자 인코딩 <select class="txt" id="sTxtEnc"><option value="utf-8">UTF-8 (권장)</option><option value="cp949">ANSI (CP949, 옛 프로그램용)</option></select></div>
     </div>
-    <div class="sec">
+
+    <div class="sec" id="secSec">
       <h4>한글 보안 확인 창 없애기</h4>
       <div class="kv" id="secState"></div>
-      <p class="d">자동 변환 중 한글이 ‘파일 접근 허용’ 창을 띄우면 <b>모두 허용</b>을 누르면 됩니다. 창이 아예 뜨지 않게 하려면 한컴의 자동화 보안 모듈(FilePathCheckerModule.dll)을 받아 아래 버튼으로 등록하세요. 등록 후에는 한글이 새로 실행될 때부터 적용됩니다. <a class="lnk" id="secLink">한컴 개발자 포럼에서 찾기</a></p>
+      <p class="d">자동 변환 중 한글이 ‘파일 접근 허용’ 창을 띄우면 <b>모두 허용</b>을 누르면 됩니다. 창이 아예 뜨지 않게 하려면 한컴의 자동화 보안 모듈(FilePathCheckerModule.dll)을 받아 아래 버튼으로 등록하세요. 한글이 새로 실행될 때부터 적용됩니다. <a class="lnk" id="secLink">한컴 개발자 포럼에서 찾기</a></p>
       <div style="margin-top:9px"><button class="btn sm" id="secPick">DLL 선택해서 등록</button></div>
     </div>
-    <div class="sec">
+
+    <div class="sec" id="secInfo">
       <h4>기록 · 정보</h4>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="sLogs">변환 기록 폴더 열기</button><button class="btn sm danger" id="sQuit" hidden>앱 종료</button></div>
       <p class="d" id="sInfo"></p>
@@ -357,16 +477,24 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const base = p => String(p || '').split(/[\\/]/).pop();
+const debounce = (fn, ms = 400) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
-const FMT = {pdf: 'PDF', hwpx: 'HWPX'};
+const FORMAT_ORDER = ['pdf', 'hwpx', 'docx', 'txt'];
+const FMT = {pdf: 'PDF', hwpx: 'HWPX', docx: 'DOCX', txt: 'TXT', merge: '합본'};
+const FMT_INFO = {
+  pdf: ['PDF', '보기·제출용. 어디서나 같은 모양', 'color:var(--pdf);background:var(--err-soft)'],
+  hwpx: ['HWPX', '한글 개방형 표준. 계속 편집할 문서', 'color:var(--hwpx);background:var(--pri-soft)'],
+  docx: ['DOCX', '워드 문서. 해외 대리인 송부용', 'color:var(--docx);background:var(--docx-soft)'],
+  txt: ['TXT', '글자만. 검색·AI 입력용', 'color:var(--txt);background:var(--skip-soft)'],
+};
 const ST_LABEL = {queued: '대기', running: '변환 중', done: '완료', skipped: '건너뜀', error: '실패', canceled: '중지됨'};
-const ASK_LABEL = {ask: '매번 묻기', pdf: '항상 PDF', hwpx: '항상 HWPX', both: '항상 PDF + HWPX'};
 const CONFLICT_LABEL = {skip: '건너뛰기', rename: '새 이름으로 저장', overwrite: '덮어쓰기'};
+const fmtList = arr => FORMAT_ORDER.filter(f => (arr || []).includes(f)).map(f => FMT[f]).join(' + ');
 
 const S = {
-  mode: BOOT ? 'browser' : 'window', settings: null, env: null, version: '',
-  rows: new Map(), groups: new Map(), epoch: 0, rev: 0,
-  wasActive: false, securityNoted: false, pending: null, dropWait: null,
+  mode: BOOT ? 'browser' : 'window', settings: null, env: null, version: '', defaultCase: '', sample: '',
+  rows: new Map(), groups: new Map(), epoch: 0, rev: 0, seenIds: new Set(),
+  wasActive: false, securityNoted: false, pending: null, dropWait: null, watch: null, newWatch: null,
 };
 
 /* ---------------- 파이썬 연결 */
@@ -415,41 +543,126 @@ function renderBanners() {
     if (!env.pywin32) b.push(['err', '<b>pywin32가 설치되어 있지 않습니다.</b> 앱 폴더의 <code>설치.bat</code>을 다시 실행하세요.']);
     if (!env.hwp_registered) b.push(['err', '<b>이 PC에서 한글 자동화를 찾지 못했습니다.</b> 한컴오피스 한글이 설치되어 있어야 변환할 수 있습니다. 설치되어 있다면 한글을 한 번 실행한 뒤 앱을 다시 켜 보세요.']);
   }
+  if (!env.pypdf || !env.reportlab) b.push(['warn', '<b>PDF 옵션용 패키지가 빠져 있습니다</b> (' + [!env.pypdf && 'pypdf', !env.reportlab && 'reportlab'].filter(Boolean).join(', ') + '). 합본·워터마크·인쇄 제한·쪽수 확인을 쓰려면 <code>설치.bat</code>을 다시 실행하세요.']);
   if (S.mode === 'browser') b.push(['warn', '<b>브라우저 모드</b> — 브라우저는 보안상 끌어다 놓은 파일의 위치를 알려주지 않아, 이 모드에서는 <b>파일 선택·폴더 선택</b> 버튼으로 추가하세요. 끌어다 놓기를 쓰려면 <code>설치.bat</code>으로 창 모드를 설치하세요.']);
-  $('#banners').innerHTML = b.map(([k, h], i) => `<div class="banner ${k}" data-i="${i}"><div>${h}</div></div>`).join('');
-  $('#banners').style.display = b.length ? '' : 'none';
+  $('#banners').innerHTML = b.map(([k, h]) => `<div class="banner ${k}"><div>${h}</div></div>`).join('');
 }
 function securityBanner() {
   if (S.securityNoted) return; S.securityNoted = true;
   const el = document.createElement('div');
   el.className = 'banner info';
-  el.innerHTML = '<div><b>한글 보안 확인 창이 뜨면 ‘모두 허용’을 누르세요.</b> 창이 뜨는 동안에는 변환이 멈춰 있습니다. 창을 없애려면 <a class="lnk" data-open-settings>설정 → 보안 모듈 등록</a>을 이용하세요.</div><button class="x" title="닫기">×</button>';
+  el.innerHTML = '<div><b>한글 보안 확인 창이 뜨면 ‘모두 허용’을 누르세요.</b> 창이 떠 있는 동안에는 변환이 멈춥니다. 창을 없애려면 <a class="lnk" data-goto="secSec">설정 → 보안 모듈 등록</a>을 이용하세요.</div><button class="x" title="닫기">×</button>';
   el.querySelector('.x').onclick = () => el.remove();
-  el.querySelector('[data-open-settings]').onclick = openDrawer;
-  $('#banners').style.display = ''; $('#banners').appendChild(el);
+  $('#banners').appendChild(el);
 }
 
 /* ---------------- 설정 */
+function ftogHTML(selected) {
+  return FORMAT_ORDER.map(f => `<button data-f="${f}" class="${(selected || []).includes(f) ? 'on' : ''}">${FMT[f]}</button>`).join('');
+}
+function toggleFmt(list, f) {
+  const set = new Set(list || []);
+  if (set.has(f)) { if (set.size > 1) set.delete(f); } else set.add(f);
+  return FORMAT_ORDER.filter(x => set.has(x));
+}
+function pdfSummary(s) {
+  const p = [];
+  if (s.wm_enabled) p.push(`워터마크 “${s.wm_text}”`);
+  if (s.protect_enabled) p.push('인쇄·복사 제한');
+  if (s.merge_pdf) p.push('합본');
+  return p.length ? p.join(' · ') : '기본';
+}
 function applySettingsUI() {
   const s = S.settings;
-  $('#chipFmt').textContent = '형식: ' + ASK_LABEL[s.ask_mode];
-  $('#chipSave').textContent = '저장: ' + (s.save_mode === 'sub' ? `원본 폴더\\${s.subfolder || '변환'}` : '원본 폴더');
-  $('#chipConflict').textContent = '같은 이름: ' + CONFLICT_LABEL[s.conflict];
+  $('#chipFmt').textContent = '형식: ' + (s.ask_mode === 'ask' ? '매번 묻기' : '바로 ' + fmtList(s.fixed_formats));
+  $('#chipSave').textContent = '저장: ' + (s.save_mode === 'sub' ? `원본 폴더\\${s.subfolder || '변환'}` : '원본 폴더') + ' · 같은 이름 ' + CONFLICT_LABEL[s.conflict];
+  $('#chipName').textContent = '이름: ' + s.name_pattern;
+  $('#chipName').classList.toggle('on', s.name_pattern !== '{이름}');
+  $('#chipPdf').textContent = 'PDF 옵션: ' + pdfSummary(s);
+  $('#chipPdf').classList.toggle('on', pdfSummary(s) !== '기본');
   $('#dropHint').textContent = (s.recursive ? '폴더를 넣으면 하위 폴더까지 찾습니다. ' : '폴더를 넣으면 그 폴더의 문서만 찾습니다. ') + '여러 폴더의 파일을 한꺼번에 넣어도 각 문서가 있던 폴더에 저장됩니다.';
+
   $$('#sAsk button').forEach(b => b.classList.toggle('on', b.dataset.v === s.ask_mode));
-  $$('#sConflict button').forEach(b => b.classList.toggle('on', b.dataset.v === s.conflict));
+  $('#sFixed').innerHTML = ftogHTML(s.fixed_formats);
+  $('#sFixedWrap').style.opacity = s.ask_mode === 'fixed' ? 1 : .45;
   $$('input[name=sSave]').forEach(r => r.checked = r.value === s.save_mode);
-  $('#sSub').value = s.subfolder; $('#sRec').checked = s.recursive; $('#sHwpx').checked = s.include_hwpx_for_pdf;
-  $('#sHide').checked = s.hide_hwp; $('#sBeep').checked = s.beep_when_done;
+  $('#sSub').value = s.subfolder;
+  $$('#sConflict button').forEach(b => b.classList.toggle('on', b.dataset.v === s.conflict));
+  if (document.activeElement !== $('#sPattern')) $('#sPattern').value = s.name_pattern;
+  $('#sDate').value = s.date_format;
+  if (document.activeElement !== $('#sCase')) $('#sCase').value = s.case_regex;
+
+  $('#sWm').checked = s.wm_enabled; $('#sWmBox').classList.toggle('off', !s.wm_enabled);
+  if (document.activeElement !== $('#sWmText')) $('#sWmText').value = s.wm_text;
+  $$('#sWmPos button').forEach(b => b.classList.toggle('on', b.dataset.v === s.wm_position));
+  $('#sWmOp').value = s.wm_opacity; $('#sWmOpV').textContent = s.wm_opacity + '%';
+  $('#sProt').checked = s.protect_enabled; $('#sProtBox').classList.toggle('off', !s.protect_enabled);
+  $('#sProtPrint').checked = s.protect_allow_print; $('#sProtCopy').checked = s.protect_allow_copy;
+  if (document.activeElement !== $('#sProtPw')) $('#sProtPw').value = s.protect_owner_pw;
+  $('#sVerify').checked = s.verify_pages;
+
+  $('#sMerge').checked = s.merge_pdf; $('#sMergeBm').checked = s.merge_bookmarks;
+  if (document.activeElement !== $('#sMergeName')) $('#sMergeName').value = s.merge_name;
+  if (document.activeElement !== $('#sMergeOrder')) $('#sMergeOrder').value = s.merge_order;
+
+  $('#sWatchOn').checked = s.watch_enabled; $('#sWatchInt').value = String(s.watch_interval);
+  $('#sAuto').checked = s.autostart;
+  renderWatchList();
+
+  $('#sTimeout').value = String(s.timeout_sec);
+  $('#sRec').checked = s.recursive; $('#sHwpx').checked = s.include_hwpx_for_pdf;
+  $('#sHide').checked = s.hide_hwp; $('#sBeep').checked = s.beep_when_done; $('#sTxtEnc').value = s.txt_encoding;
   const dll = (S.env || {}).security_dll;
   $('#secState').innerHTML = dll ? `<b>등록됨</b> · ${esc(dll)}` : '<b>등록 안 됨</b>';
+  refreshPreviews();
 }
 async function saveSettings(patch) {
   try { S.settings = await bridge.call('save_settings', patch); applySettingsUI(); }
   catch (e) { toast('설정을 저장하지 못했습니다: ' + esc(e.message), 'err'); }
 }
-function openDrawer() { $('#drawer').classList.add('on'); }
+const refreshPreviews = debounce(async () => {
+  const s = S.settings; if (!s) return;
+  try {
+    const samples = (S.pending && S.pending.scan.files.length) ? S.pending.scan.files.slice(0, 2).map(f => f.path) : null;
+    const pv = await bridge.call('preview_name', s.name_pattern, s.date_format, s.case_regex, samples, '.pdf');
+    $('#sNamePv').innerHTML = pv.map(p => `${esc(p.src)} → <b>${esc(p.out)}</b>` + (p.case ? ` <span class="muted">(사건번호 ${esc(p.case)})</span>` : '')).join('<br>') +
+      (/\{(이름|name)\}/.test(s.name_pattern) ? '' : '<br><span style="color:var(--warn)">‘원래 이름’이 빠져 있어 같은 폴더의 문서가 모두 같은 이름이 됩니다 — (1), (2)가 붙습니다.</span>');
+    const mpv = await bridge.call('preview_merge_name', s.merge_name, s.date_format, s.case_regex, samples ? samples[0].replace(/[\\/][^\\/]*$/, '') : null);
+    $('#sMergePv').innerHTML = `합본 이름 예: <b>${esc(mpv)}</b>`;
+    if (S.pending) $('#mNamePv').textContent = pv[0] ? pv[0].out.replace(/\.pdf$/, '.' + (S.pending.fmts[0] || 'pdf')) : '';
+  } catch (e) { console.error(e); }
+}, 250);
+
+function openDrawer(target) {
+  $('#drawer').classList.add('on');
+  if (target) { const el = document.getElementById(target); if (el) setTimeout(() => el.scrollIntoView({block: 'start'}), 60); }
+}
 function closeDrawer() { $('#drawer').classList.remove('on'); }
+
+/* ---------------- 감시 폴더 */
+function renderWatchList() {
+  const list = S.settings.watch_folders || [];
+  $('#sWatchList').innerHTML = list.length ? list.map((w, i) => `
+    <div class="witem ${w.enabled === false ? 'off' : ''}" data-i="${i}">
+      <div class="wp">${esc(w.path)}</div>
+      <div class="wr"><span class="ftog" data-act="fmt">${ftogHTML(w.formats)}</span>
+        <label><input type="checkbox" data-act="rec" ${w.recursive ? 'checked' : ''}> 하위 폴더</label>
+        <label><input type="checkbox" data-act="on" ${w.enabled !== false ? 'checked' : ''}> 사용</label>
+        <span style="margin-left:auto;display:inline-flex;gap:2px"><button class="btn xs ghost" data-act="open">열기</button><button class="btn xs ghost danger" data-act="del">삭제</button></span></div>
+    </div>`).join('') : '<div class="kv">등록된 감시 폴더가 없습니다.</div>';
+}
+function renderWatchStatus(w) {
+  S.watch = w; const pill = $('#watchPill'), st = $('#sWatchState');
+  const on = w && w.enabled && w.active > 0;
+  pill.hidden = !on;
+  if (on) {
+    pill.className = 'pill watching' + (w.error ? ' error' : '');
+    pill.querySelector('span').textContent = w.error ? '감시 오류' : `감시 중 ${w.active}곳`;
+    pill.title = w.error || `${w.interval}초마다 확인` + (w.last_scan ? ` · 마지막 확인 ${new Date(w.last_scan * 1000).toLocaleTimeString('ko-KR')}` : '');
+  }
+  st.className = 'pill ' + (on ? (w.error ? 'error' : 'watching') : '');
+  st.textContent = on ? (w.error ? '오류: ' + w.error : `${w.active}곳 감시 중`) : '꺼짐';
+}
 
 /* ---------------- 목록 */
 function groupEl(folder) {
@@ -459,7 +672,7 @@ function groupEl(folder) {
   el.className = 'group';
   el.innerHTML = `<header class="gh">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-      <span class="gpath" title="${esc(folder)}"><bdi>${esc(folder)}</bdi></span><span class="gcount"></span>
+      <span class="gpath" title="${esc(folder)}"><bdi>${esc(folder)}</bdi></span><span class="gcount muted"></span>
       <button class="btn sm ghost" data-act="folder">폴더 열기</button></header><div class="rows"></div>`;
   el.querySelector('[data-act=folder]').onclick = () => bridge.call('open_path', folder, false);
   $('#list').appendChild(el);
@@ -469,6 +682,7 @@ function groupEl(folder) {
   return g;
 }
 const ICON_OK = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const ICON_WARN = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"><path d="M12 6v8M12 18.5v.5"/></svg>';
 const ICON_X = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const ICON_DASH = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M6 12h12"/></svg>';
 const ICON_OPEN = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg>';
@@ -479,9 +693,9 @@ function upsertRow(it) {
   if (!r) {
     const g = groupEl(it.folder);
     const el = document.createElement('div');
-    el.className = 'row'; el.dataset.id = it.id;
+    el.dataset.id = it.id;
     el.innerHTML = `<span class="sti"></span><div class="fn"><div class="nm"></div><div class="sub"></div></div>
-      <span class="badge ${it.fmt}">${FMT[it.fmt]}</span><span class="msg"></span><span class="secs"></span>
+      <span class="badge ${it.fmt}">${FMT[it.fmt] || it.fmt}</span><span class="msg"></span><span class="secs"></span>
       <span class="acts"><button class="ib" data-act="open" title="결과 파일 열기">${ICON_OPEN}</button><button class="ib" data-act="reveal" title="탐색기에서 보기">${ICON_REVEAL}</button></span>`;
     g.rows.appendChild(el); g.count++;
     g.el.querySelector('.gcount').textContent = `· ${g.count}건`;
@@ -489,16 +703,16 @@ function upsertRow(it) {
   }
   r.it = it;
   const el = r.el;
-  el.className = 'row st-' + it.status;
-  el.querySelector('.sti').innerHTML = it.status === 'done' ? ICON_OK : it.status === 'error' ? ICON_X : (it.status === 'skipped' || it.status === 'canceled') ? ICON_DASH : '';
+  el.className = 'row st-' + it.status + (it.warn ? ' warn' : '') + (it.kind === 'merge' ? ' merge' : '');
+  el.querySelector('.sti').innerHTML = it.status === 'done' ? (it.warn ? ICON_WARN : ICON_OK) : it.status === 'error' ? ICON_X : (it.status === 'skipped' || it.status === 'canceled') ? ICON_DASH : '';
   el.querySelector('.nm').textContent = it.name; el.querySelector('.nm').title = it.src;
-  const out = it.dst ? base(it.dst) : base(it.name).replace(/\.[^.]+$/, '') + '.' + it.fmt;
-  el.querySelector('.sub').textContent = '→ ' + out;
+  const out = it.dst ? base(it.dst) : '';
+  el.querySelector('.sub').innerHTML = (out ? '→ ' + esc(out) : '') + (it.source === 'watch' ? '<span class="src-watch">감시</span>' : '');
+  el.querySelector('.sub').title = it.dst || '';
   const m = el.querySelector('.msg'); m.textContent = it.msg || ST_LABEL[it.status]; m.title = it.msg || '';
   el.querySelector('.secs').textContent = it.secs != null ? it.secs + '초' : '';
   el.querySelector('[data-act=open]').style.visibility = it.status === 'done' ? 'visible' : 'hidden';
 }
-
 function resetList() {
   S.rows.clear(); S.groups.clear();
   $$('#list .group').forEach(g => g.remove());
@@ -507,15 +721,21 @@ function resetList() {
 
 function applyState(st) {
   if (st.full) resetList();
-  for (const it of st.items) upsertRow(it);
+  let watchNew = 0;
+  for (const it of st.items) {
+    if (!S.seenIds.has(it.id)) { S.seenIds.add(it.id); if (it.source === 'watch' && it.kind === 'file' && it.status === 'queued') watchNew++; }
+    upsertRow(it);
+  }
+  if (watchNew) toast(`감시 폴더에 새로 들어온 문서를 변환합니다 (${watchNew}건)`, '', 4500);
   S.epoch = st.epoch; S.rev = st.rev;
   if (st.full && S.groups.size === 0) $('#empty').style.display = '';
+  renderWatchStatus(st.watch);
 
   const c = st.counts, total = st.total || 0;
   const pct = n => total ? (n / total * 100).toFixed(2) + '%' : '0';
   $('#bOk').style.width = pct(c.done); $('#bSkip').style.width = pct(c.skipped + c.canceled); $('#bErr').style.width = pct(c.error);
-  $('#cDone').textContent = c.done; $('#cSkip').textContent = c.skipped + c.canceled; $('#cErr').textContent = c.error; $('#cQueue').textContent = c.queued + c.running;
-  $('#tAll').textContent = total; $('#tActive').textContent = c.queued + c.running; $('#tDone').textContent = c.done; $('#tErr').textContent = c.error; $('#tSkip').textContent = c.skipped + c.canceled;
+  $('#cDone').textContent = c.done; $('#cWarn').textContent = c.warn; $('#cSkip').textContent = c.skipped + c.canceled; $('#cErr').textContent = c.error; $('#cQueue').textContent = c.queued + c.running;
+  $('#tAll').textContent = total; $('#tActive').textContent = c.queued + c.running; $('#tDone').textContent = c.done; $('#tWarn').textContent = c.warn; $('#tErr').textContent = c.error; $('#tSkip').textContent = c.skipped + c.canceled;
   const finished = c.done + c.skipped + c.error + c.canceled;
   const active = c.queued + c.running > 0;
   $('#ptitle').firstChild.nodeValue = active ? `변환 중 ${finished} / ${total}` : (total ? `${total}건 처리 완료` : '변환 대기 중');
@@ -525,12 +745,12 @@ function applyState(st) {
   const now = $('#now');
   if (st.current) {
     const sec = Math.max(0, Math.round(st.now - st.current.since));
-    now.innerHTML = `<span>변환 중: <b>${esc(st.current.name)}</b> → ${FMT[st.current.fmt]}</span>` +
-      (sec >= 45 ? ` <span class="stuck">${sec}초째 — 한글에 확인 창이 떠 있는지 확인하세요</span>` : '');
+    const limit = S.settings.timeout_sec;
+    now.innerHTML = `<span>변환 중: <b>${esc(st.current.name)}</b> → ${FMT[st.current.fmt] || ''}</span>` +
+      (sec >= 30 ? ` <span class="stuck">${sec}초째${limit ? ` (${limit}초가 지나면 건너뜀)` : ''} — 한글에 확인 창이 떠 있는지 확인하세요</span>` : '');
   } else if (st.engine.state === 'starting') now.textContent = '한글을 실행하는 중…';
   else now.textContent = '';
 
-  // 엔진 표시
   const pill = $('#engine'); const env = S.env || {};
   const map = {idle: ['', '한글 대기'], starting: ['starting', '한글 실행 중'], ready: ['ready', '한글 연결됨'], error: ['error', '한글 오류']};
   let [cls, label] = map[st.engine.state] || map.idle;
@@ -539,10 +759,9 @@ function applyState(st) {
   if (st.engine.state === 'ready' && st.engine.security_ok === false && !env.security_dll) securityBanner();
   if (st.engine.state === 'error' && st.engine.msg && S.lastEngineErr !== st.engine.msg) { S.lastEngineErr = st.engine.msg; toast(esc(st.engine.msg), 'err', 8000); }
 
-  // 끝났을 때 알림
   if (S.wasActive && !active && total) {
-    const msg = `변환을 마쳤습니다 — 완료 ${c.done} · 건너뜀 ${c.skipped + c.canceled} · 실패 ${c.error}`;
-    toast(msg, c.error ? 'warn' : 'ok', 6000);
+    const msg = `변환을 마쳤습니다 — 완료 ${c.done}` + (c.warn ? ` (확인 필요 ${c.warn})` : '') + ` · 건너뜀 ${c.skipped + c.canceled} · 실패 ${c.error}`;
+    toast(msg, c.error || c.warn ? 'warn' : 'ok', 6500);
     if (S.settings.beep_when_done) beep();
   }
   S.wasActive = active;
@@ -552,17 +771,14 @@ async function poll() {
   try {
     const st = await bridge.call('state', S.rev, S.epoch);
     applyState(st);
-    if (st.incoming && st.incoming.length) handlePaths(st.incoming, st.incoming.length, '보내기');
+    if (st.incoming && st.incoming.length) handlePaths(st.incoming, st.incoming.length);
   } catch (e) { console.error(e); }
   setTimeout(poll, S.wasActive ? 350 : 800);
 }
 
 /* ---------------- 파일 받기 → 형식 선택 → 변환 */
-async function handlePaths(paths, droppedCount, source) {
-  if (S.pending) { // 형식 선택 창이 열려 있으면 합쳐서 다시 찾기
-    S.pending.paths = [...S.pending.paths, ...paths];
-    await rescan(); return;
-  }
+async function handlePaths(paths, droppedCount) {
+  if (S.pending) { S.pending.paths = [...S.pending.paths, ...paths]; await rescan(); return; }
   if (!paths.length) {
     if (droppedCount) toast('끌어다 놓은 항목의 위치를 확인하지 못했습니다. <b>파일 선택·폴더 선택</b> 버튼을 이용해 주세요.', 'warn', 7000);
     return;
@@ -571,25 +787,33 @@ async function handlePaths(paths, droppedCount, source) {
   let scan;
   try { scan = await bridge.call('scan', paths, null, null); }
   catch (e) { toast('파일을 찾는 중 오류: ' + esc(e.message), 'err'); return; }
-  const mode = S.settings.ask_mode;
-  if (mode === 'ask' || !scan.total) openModal(paths, scan);
+  const s = S.settings;
+  if (s.ask_mode === 'ask' || !scan.total) openModal(paths, scan);
   else {
-    await startJobs(scan, mode === 'both' ? ['pdf', 'hwpx'] : [mode], {conflict: S.settings.conflict});
-    toast(`${scan.total}개 문서를 ${ASK_LABEL[mode].replace('항상 ', '')}로 변환합니다 <span style="opacity:.7">(형식 설정: 설정 → 변환 형식)</span>`, '', 4500);
+    await startJobs(scan, s.fixed_formats, {conflict: s.conflict});
+    toast(`${scan.total}개 문서를 ${fmtList(s.fixed_formats)}로 변환합니다 <span style="opacity:.7">(형식 설정: 설정 → 변환 형식)</span>`, '', 4500);
   }
 }
 
 function openModal(paths, scan) {
-  S.pending = {paths, scan, fmt: S.settings.last_format || 'pdf', recursive: S.settings.recursive};
-  $('#mConflict').value = S.settings.conflict;
+  const s = S.settings;
+  S.pending = {paths, scan, fmts: (s.last_formats && s.last_formats.length ? s.last_formats : ['pdf']).slice(), recursive: s.recursive};
+  $('#mConflict').value = s.conflict;
   $('#mRemember').checked = false;
   $('#mRec').checked = S.pending.recursive;
+  $('#mMerge').checked = s.merge_pdf; $('#mWm').checked = s.wm_enabled; $('#mProtect').checked = s.protect_enabled;
+  const order = (s.merge_order || '').split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+  $('#mMergeHint').textContent = order.length ? `(${order.join(' → ')} 순)` : '(이름순)';
+  $('#mWmHint').textContent = s.wm_text ? `“${s.wm_text}”` : '(문구를 설정에서 정하세요)';
+  $('#mWm').disabled = !s.wm_text;
+  $('#mProtectHint').textContent = s.protect_allow_print || s.protect_allow_copy ? '(' + [s.protect_allow_print && '인쇄 허용', s.protect_allow_copy && '복사 허용'].filter(Boolean).join(', ') + ')' : '(인쇄·복사·편집 금지)';
   renderModal();
   $('#scrim').classList.add('on');
+  refreshPreviews();
   setTimeout(() => $('#mStart').focus(), 30);
 }
 function renderModal() {
-  const {scan, fmt} = S.pending; const has = scan.total > 0;
+  const {scan, fmts} = S.pending; const has = scan.total > 0;
   $('#mTitle').textContent = has ? `한글 문서 ${scan.total}개를 찾았습니다` : '변환할 한글 문서가 없습니다';
   const where = S.settings.save_mode === 'sub' ? `각 폴더 안의 ‘${S.settings.subfolder || '변환'}’ 폴더` : '각 문서와 같은 폴더';
   $('#mLead').textContent = has ? `폴더 ${scan.folders.length}곳 · 결과는 ${where}에 저장됩니다.`
@@ -603,32 +827,45 @@ function renderModal() {
   $('#mWarn').innerHTML = warns.join('<br>'); $('#mWarn').hidden = !warns.length;
   $('#mRecWrap').style.display = scan.dirs ? '' : 'none';
   $('#mBody').style.display = has ? '' : 'none';
-  $('#mFmts').querySelectorAll('.fmt').forEach(b => b.classList.toggle('on', b.dataset.fmt === fmt));
+  $('#mFmts').innerHTML = FORMAT_ORDER.map((f, i) => {
+    const [label, desc, style] = FMT_INFO[f];
+    return `<button class="fmt ${fmts.includes(f) ? 'on' : ''}" data-fmt="${f}"><span class="k">${i + 1}</span><span class="tag" style="${style}">${label}</span><b>${label}</b><span class="d">${desc}</span></button>`;
+  }).join('');
+  const hasPdf = fmts.includes('pdf');
+  $('#mPdfBox').classList.toggle('dim', !hasPdf);
+  const multi = scan.folders.some(f => f.count >= 2);
+  $('#mMerge').disabled = !multi;
+  $('#mMergeHint').style.opacity = multi ? 1 : .6;
+  if (!multi) $('#mMergeHint').textContent = '(한 폴더에 문서가 2개 이상일 때)';
   $('#mStart').style.display = has ? '' : 'none';
+  $('#mStart').textContent = `변환 시작 · ${scan.total * fmts.length}건`;
   $('#mHint').style.visibility = has ? '' : 'hidden';
   $('#mCancel').textContent = has ? '취소' : '닫기';
 }
 async function rescan() {
   const p = S.pending; if (!p) return;
-  try { p.scan = await bridge.call('scan', p.paths, p.recursive, null); renderModal(); }
+  try { p.scan = await bridge.call('scan', p.paths, p.recursive, null); renderModal(); refreshPreviews(); }
   catch (e) { toast('파일을 찾는 중 오류: ' + esc(e.message), 'err'); }
 }
 function closeModal() { S.pending = null; $('#scrim').classList.remove('on'); }
 async function startFromModal() {
   const p = S.pending; if (!p || !p.scan.total) return;
-  const fmt = p.fmt, conflict = $('#mConflict').value;
-  const patch = {last_format: fmt};
-  if ($('#mRemember').checked) patch.ask_mode = fmt;
+  const fmts = p.fmts.slice(), hasPdf = fmts.includes('pdf');
+  const opts = {
+    conflict: $('#mConflict').value,
+    merge: hasPdf && $('#mMerge').checked && !$('#mMerge').disabled,
+    wm: hasPdf && $('#mWm').checked, protect: hasPdf && $('#mProtect').checked,
+  };
+  const patch = {last_formats: fmts};
+  if ($('#mRemember').checked) { patch.ask_mode = 'fixed'; patch.fixed_formats = fmts; }
   if (p.recursive !== S.settings.recursive) patch.recursive = p.recursive;
   closeModal();
-  await startJobs(p.scan, fmt === 'both' ? ['pdf', 'hwpx'] : [fmt], {conflict});
+  await startJobs(p.scan, fmts, opts);
   saveSettings(patch);
 }
 async function startJobs(scan, formats, opts) {
-  try {
-    await bridge.call('add_jobs', scan.files.map(f => f.path), formats, opts);
-    S.wasActive = true;
-  } catch (e) { toast('변환을 시작하지 못했습니다: ' + esc(e.message), 'err'); }
+  try { await bridge.call('add_jobs', scan.files.map(f => f.path), formats, opts); S.wasActive = true; }
+  catch (e) { toast('변환을 시작하지 못했습니다: ' + esc(e.message), 'err'); }
 }
 
 /* ---------------- 끌어다 놓기 */
@@ -640,18 +877,11 @@ document.body.addEventListener('dragleave', e => { if (!hasFiles(e)) return; dra
 document.body.addEventListener('drop', e => {
   e.preventDefault(); dragDepth = 0; $('#overlay').classList.remove('on'); $('#drop').classList.remove('over');
   if (!hasFiles(e)) return;
-  if (S.mode === 'browser') {
-    toast('브라우저 모드에서는 끌어다 놓은 파일의 위치를 알 수 없습니다. <b>파일 선택·폴더 선택</b> 버튼을 이용해 주세요.', 'warn', 7000);
-    return;
-  }
-  // 창 모드: 실제 경로는 파이썬 쪽(onDropPaths)으로 들어온다
+  if (S.mode === 'browser') { toast('브라우저 모드에서는 끌어다 놓은 파일의 위치를 알 수 없습니다. <b>파일 선택·폴더 선택</b> 버튼을 이용해 주세요.', 'warn', 7000); return; }
   clearTimeout(S.dropWait);
   S.dropWait = setTimeout(() => toast('끌어다 놓은 항목의 위치를 받지 못했습니다. <b>파일 선택·폴더 선택</b> 버튼을 이용해 주세요.', 'warn', 7000), 4000);
 });
-
-window.app = {
-  onDropPaths(paths, count) { clearTimeout(S.dropWait); handlePaths(paths || [], count || 0, '끌어다 놓기'); },
-};
+window.app = { onDropPaths(paths, count) { clearTimeout(S.dropWait); handlePaths(paths || [], count || 0); } };
 
 /* ---------------- 버튼 연결 */
 function bind() {
@@ -661,19 +891,17 @@ function bind() {
   $('#btnRetry').onclick = async () => { const n = await bridge.call('retry_failed'); if (n) { S.wasActive = true; toast(`${n}건을 다시 시도합니다.`); } };
   $('#btnClear').onclick = () => bridge.call('clear_finished');
   $('#btnLogs').onclick = $('#sLogs').onclick = () => bridge.call('open_logs');
-  $('#btnSettings').onclick = openDrawer; $('#dClose').onclick = closeDrawer;
-  $('#chipFmt').onclick = $('#chipSave').onclick = $('#chipConflict').onclick = openDrawer;
+  $('#btnSettings').onclick = () => openDrawer(); $('#dClose').onclick = closeDrawer;
+  $('#watchPill').onclick = () => openDrawer('secWatch');
+  document.addEventListener('click', e => { const g = e.target.closest('[data-goto]'); if (g) { e.preventDefault(); openDrawer(g.dataset.goto); } });
 
-  $('#tabs').onclick = e => {
-    const t = e.target.closest('.tab'); if (!t) return;
-    $$('#tabs .tab').forEach(x => x.classList.toggle('on', x === t)); $('#list').dataset.filter = t.dataset.f;
-  };
+  $('#tabs').onclick = e => { const t = e.target.closest('.tab'); if (!t) return; $$('#tabs .tab').forEach(x => x.classList.toggle('on', x === t)); $('#list').dataset.filter = t.dataset.f; };
   $('#list').addEventListener('click', e => {
     const b = e.target.closest('.ib'); if (!b) return;
     const r = S.rows.get(Number(b.closest('.row').dataset.id)); if (!r) return;
     const it = r.it;
     if (b.dataset.act === 'open') bridge.call('open_path', it.dst, false);
-    else bridge.call('open_path', it.status === 'done' ? it.dst : it.src, true);
+    else bridge.call('open_path', it.status === 'done' ? it.dst : (it.kind === 'merge' ? it.folder : it.src), it.status === 'done' || it.kind !== 'merge');
   });
   $('#list').addEventListener('dblclick', e => {
     const row = e.target.closest('.row'); if (!row) return;
@@ -681,28 +909,106 @@ function bind() {
   });
 
   // 형식 선택 창
-  $('#mFmts').onclick = e => { const b = e.target.closest('.fmt'); if (!b || !S.pending) return; S.pending.fmt = b.dataset.fmt; renderModal(); $('#mStart').focus(); };
-  $('#mFmts').ondblclick = e => { if (e.target.closest('.fmt')) startFromModal(); };
+  $('#mFmts').onclick = e => { const b = e.target.closest('.fmt'); if (!b || !S.pending) return; S.pending.fmts = toggleFmt(S.pending.fmts, b.dataset.fmt); renderModal(); refreshPreviews(); };
   $('#mCancel').onclick = closeModal; $('#mStart').onclick = startFromModal;
   $('#mRec').onchange = () => { if (S.pending) { S.pending.recursive = $('#mRec').checked; rescan(); } };
   $('#scrim').addEventListener('mousedown', e => { if (e.target.id === 'scrim') closeModal(); });
   document.addEventListener('keydown', e => {
     if (S.pending) {
       if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
-      else if (['1', '2', '3'].includes(e.key) && S.pending.scan.total) { S.pending.fmt = ['pdf', 'hwpx', 'both'][+e.key - 1]; renderModal(); }
-      else if (e.key === 'Enter' && e.target.tagName !== 'SELECT') { e.preventDefault(); startFromModal(); }
+      else if (['1', '2', '3', '4'].includes(e.key) && S.pending.scan.total && e.target.tagName !== 'INPUT') { S.pending.fmts = toggleFmt(S.pending.fmts, FORMAT_ORDER[+e.key - 1]); renderModal(); refreshPreviews(); }
+      else if (e.key === 'Enter' && !['SELECT', 'INPUT'].includes(e.target.tagName) || (e.key === 'Enter' && e.target.type === 'checkbox')) { e.preventDefault(); startFromModal(); }
     } else if (e.key === 'Escape') closeDrawer();
   });
 
-  // 설정
+  // 설정: 형식·저장
   $('#sAsk').onclick = e => { const b = e.target.closest('button'); if (b) saveSettings({ask_mode: b.dataset.v}); };
-  $('#sConflict').onclick = e => { const b = e.target.closest('button'); if (b) saveSettings({conflict: b.dataset.v}); };
+  $('#sFixed').onclick = e => { const b = e.target.closest('button'); if (b) saveSettings({fixed_formats: toggleFmt(S.settings.fixed_formats, b.dataset.f)}); };
   $$('input[name=sSave]').forEach(r => r.onchange = () => saveSettings({save_mode: r.value}));
   $('#sSub').onchange = () => { const v = $('#sSub').value.replace(/[\\/:*?"<>|]/g, '').trim(); saveSettings({subfolder: v || '변환'}); };
+  $('#sConflict').onclick = e => { const b = e.target.closest('button'); if (b) saveSettings({conflict: b.dataset.v}); };
+
+  // 이름 규칙
+  const savePattern = debounce(() => saveSettings({name_pattern: $('#sPattern').value.trim() || '{이름}'}), 450);
+  $('#sPattern').oninput = savePattern;
+  $$('#tokbar button').forEach(b => b.onclick = () => {
+    const inp = $('#sPattern'), tok = b.dataset.tok, v = inp.value;
+    const s0 = inp.selectionStart ?? v.length, s1 = inp.selectionEnd ?? v.length;
+    const before = v.slice(0, s0), after = v.slice(s1);
+    const sep = before && !/[ _\-]$/.test(before) ? '_' : '';
+    inp.value = before + sep + tok + after; inp.focus();
+    saveSettings({name_pattern: inp.value.trim()});
+  });
+  $$('.tokbar .preset').forEach(b => b.onclick = () => { $('#sPattern').value = b.dataset.p; saveSettings({name_pattern: b.dataset.p}); });
+  $('#sDate').onchange = () => saveSettings({date_format: $('#sDate').value});
+  $('#sCase').onchange = () => saveSettings({case_regex: $('#sCase').value.trim() || S.defaultCase});
+  $('#sCaseReset').onclick = () => { $('#sCase').value = S.defaultCase; saveSettings({case_regex: S.defaultCase}); };
+
+  // PDF 옵션
+  $('#sWm').onchange = () => saveSettings({wm_enabled: $('#sWm').checked});
+  $('#sWmText').oninput = debounce(() => saveSettings({wm_text: $('#sWmText').value.trim()}), 450);
+  $('#sWmPos').onclick = e => { const b = e.target.closest('button'); if (b) saveSettings({wm_position: b.dataset.v}); };
+  $('#sWmOp').oninput = () => { $('#sWmOpV').textContent = $('#sWmOp').value + '%'; };
+  $('#sWmOp').onchange = () => saveSettings({wm_opacity: Number($('#sWmOp').value)});
+  $('#sProt').onchange = () => saveSettings({protect_enabled: $('#sProt').checked});
+  $('#sProtPrint').onchange = () => saveSettings({protect_allow_print: $('#sProtPrint').checked});
+  $('#sProtCopy').onchange = () => saveSettings({protect_allow_copy: $('#sProtCopy').checked});
+  $('#sProtPw').onchange = () => saveSettings({protect_owner_pw: $('#sProtPw').value});
+  $('#sVerify').onchange = () => saveSettings({verify_pages: $('#sVerify').checked});
+
+  // 합본
+  $('#sMerge').onchange = () => saveSettings({merge_pdf: $('#sMerge').checked});
+  $('#sMergeName').oninput = debounce(() => saveSettings({merge_name: $('#sMergeName').value.trim() || '{폴더}_합본'}), 450);
+  $('#sMergeOrder').onchange = () => saveSettings({merge_order: $('#sMergeOrder').value});
+  $('#sMergeBm').onchange = () => saveSettings({merge_bookmarks: $('#sMergeBm').checked});
+
+  // 감시 폴더
+  $('#sWatchOn').onchange = () => saveSettings({watch_enabled: $('#sWatchOn').checked});
+  $('#sWatchInt').onchange = () => saveSettings({watch_interval: Number($('#sWatchInt').value)});
+  S.newWatch = {path: '', formats: ['pdf']};
+  $('#wFmts').innerHTML = ftogHTML(S.newWatch.formats);
+  $('#wFmts').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.newWatch.formats = toggleFmt(S.newWatch.formats, b.dataset.f); $('#wFmts').innerHTML = ftogHTML(S.newWatch.formats); };
+  $('#wPick').onclick = async () => {
+    const r = await bridge.call('pick_folder'); if (!r || !r.length) return;
+    S.newWatch.path = r[0]; $('#wPath').textContent = r[0]; $('#wAdd').disabled = false;
+  };
+  $('#wAdd').onclick = async () => {
+    try {
+      const res = await bridge.call('add_watch_folder', S.newWatch.path, S.newWatch.formats, $('#wRec').checked, $('#wExisting').checked);
+      S.settings = res.settings; applySettingsUI();
+      toast($('#wExisting').checked ? '감시 폴더를 추가했습니다. 지금 있는 문서도 곧 변환합니다.' : `감시 폴더를 추가했습니다. 지금 있는 문서 ${res.baseline}개는 그대로 두고, 앞으로 들어오는 문서만 변환합니다.`, 'ok', 6000);
+      S.newWatch.path = ''; $('#wPath').textContent = '선택한 폴더 없음'; $('#wAdd').disabled = true; $('#wExisting').checked = false;
+    } catch (e) { toast('감시 폴더를 추가하지 못했습니다: ' + esc(e.message), 'err'); }
+  };
+  $('#sWatchList').addEventListener('click', async e => {
+    const item = e.target.closest('.witem'); if (!item) return;
+    const w = S.settings.watch_folders[+item.dataset.i]; if (!w) return;
+    const fb = e.target.closest('.ftog button'); const act = e.target.closest('[data-act]')?.dataset.act;
+    if (fb) S.settings = await bridge.call('update_watch_folder', w.path, {formats: toggleFmt(w.formats, fb.dataset.f)});
+    else if (act === 'del') S.settings = await bridge.call('remove_watch_folder', w.path);
+    else if (act === 'open') { bridge.call('open_path', w.path, false); return; }
+    else return;
+    applySettingsUI();
+  });
+  $('#sWatchList').addEventListener('change', async e => {
+    const item = e.target.closest('.witem'); if (!item) return;
+    const w = S.settings.watch_folders[+item.dataset.i]; const act = e.target.dataset.act;
+    if (act === 'rec') S.settings = await bridge.call('update_watch_folder', w.path, {recursive: e.target.checked});
+    else if (act === 'on') S.settings = await bridge.call('update_watch_folder', w.path, {enabled: e.target.checked});
+    applySettingsUI();
+  });
+  $('#sAuto').onchange = async () => {
+    try { S.settings = await bridge.call('set_autostart', $('#sAuto').checked); applySettingsUI(); toast($('#sAuto').checked ? '윈도우를 켤 때 최소화 상태로 자동 실행합니다.' : '자동 실행을 껐습니다.', 'ok'); }
+    catch (e) { toast('자동 실행을 바꾸지 못했습니다: ' + esc(e.message), 'err'); $('#sAuto').checked = S.settings.autostart; }
+  };
+
+  // 기타
+  $('#sTimeout').onchange = () => saveSettings({timeout_sec: Number($('#sTimeout').value)});
   $('#sRec').onchange = () => saveSettings({recursive: $('#sRec').checked});
   $('#sHwpx').onchange = () => saveSettings({include_hwpx_for_pdf: $('#sHwpx').checked});
   $('#sHide').onchange = () => { saveSettings({hide_hwp: $('#sHide').checked}); toast('한글이 다음에 새로 실행될 때부터 적용됩니다.'); };
   $('#sBeep').onchange = () => saveSettings({beep_when_done: $('#sBeep').checked});
+  $('#sTxtEnc').onchange = () => saveSettings({txt_encoding: $('#sTxtEnc').value});
   $('#secLink').onclick = () => bridge.call('open_url', 'https://forum.developer.hancom.com/search?q=%EB%B3%B4%EC%95%88%EB%AA%A8%EB%93%88');
   $('#secPick').onclick = async () => {
     try {
@@ -720,15 +1026,13 @@ async function boot() {
   await whenReady();
   try {
     const info = await bridge.call('init');
-    S.settings = info.settings; S.env = info.env; S.version = info.version;
+    S.settings = info.settings; S.env = info.env; S.version = info.version; S.defaultCase = info.default_case_regex; S.sample = info.sample_path;
     $('#ver').textContent = 'v' + info.version;
     $('#modeNote').textContent = S.mode === 'browser' ? '브라우저 모드' : '';
     $('#sInfo').innerHTML = `버전 v${esc(info.version)} · 설정·기록 위치: <code>${esc(info.data_dir)}</code><br>원본 문서는 읽기만 하고 절대 수정하지 않습니다.`;
     $('#sQuit').hidden = S.mode !== 'browser';
     applySettingsUI(); renderBanners();
-  } catch (e) {
-    toast('앱을 시작하지 못했습니다: ' + esc(e.message), 'err', 10000); return;
-  }
+  } catch (e) { toast('앱을 시작하지 못했습니다: ' + esc(e.message), 'err', 10000); return; }
   poll();
 }
 boot();

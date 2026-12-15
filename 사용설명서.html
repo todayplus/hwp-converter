@@ -3,24 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HWP 변환기 사용설명서 v1.0.0</title>
+<title>HWP 변환기 사용설명서 v1.1.0</title>
 <style>
 body{margin:0;background:#F3F5F9;color:#172033;font:15px/1.7 "Pretendard","Malgun Gothic","맑은 고딕",sans-serif}
-.wrap{max-width:820px;margin:0 auto;padding:36px 24px 60px}
-header{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+.wrap{max-width:840px;margin:0 auto;padding:36px 24px 60px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
 .logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(140deg,#4674F7,#1F40B5);display:grid;place-items:center;color:#fff}
 h1{margin:0;font-size:24px;letter-spacing:-.4px}
 header p{margin:0;color:#6B7487;font-size:13.5px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+nav a{font-size:13px;color:#2F5BEA;text-decoration:none;border:1px solid #D2DCFB;background:#fff;border-radius:999px;padding:3px 11px}
 section{background:#fff;border:1px solid #E2E7F0;border-radius:14px;padding:20px 24px;margin:14px 0}
 h2{margin:0 0 10px;font-size:17px}
 h2 span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#EBF0FF;color:#2F5BEA;font-size:13px;margin-right:8px}
+h3{font-size:15px;margin:16px 0 4px}
 ol,ul{margin:6px 0;padding-left:22px}
 li{margin:4px 0}
 code{font-family:Consolas,"D2Coding",monospace;font-size:13px;background:#F2F4F8;padding:1px 6px;border-radius:5px}
 .note{background:#FFF4E0;border:1px solid #F3D9A9;color:#6D4300;border-radius:10px;padding:10px 14px;font-size:14px;margin-top:10px}
+.new{display:inline-block;font-size:11px;font-weight:700;color:#7A3FD1;background:#F2ECFD;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:middle}
 table{border-collapse:collapse;width:100%;font-size:14px}
 td,th{border-top:1px solid #EDF0F6;padding:8px 6px;text-align:left;vertical-align:top}
-th{width:34%;color:#4A5468;font-weight:600}
+th{width:32%;color:#4A5468;font-weight:600}
 footer{color:#8790A3;font-size:12.5px;text-align:center;margin-top:24px}
 </style>
 </head>
@@ -28,70 +32,98 @@ footer{color:#8790A3;font-size:12.5px;text-align:center;margin-top:24px}
 <div class="wrap">
   <header>
     <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14h6M13 11.5l2.5 2.5-2.5 2.5"/></svg></div>
-    <div><h1>HWP 변환기 사용설명서</h1><p>v1.0.0 · 한글(HWP) 문서를 PDF·HWPX로 바꿔 원본 폴더에 저장</p></div>
+    <div><h1>HWP 변환기 사용설명서</h1><p>v1.1.0 · 한글(HWP) 문서를 PDF·HWPX·DOCX·TXT로 바꿔 원본 폴더에 저장</p></div>
   </header>
+  <nav><a href="#install">설치</a><a href="#use">사용법</a><a href="#name">파일 이름 규칙</a><a href="#pdf">PDF 옵션·합본</a><a href="#watch">감시 폴더</a><a href="#etc">기타 설정</a><a href="#trouble">문제 해결</a></nav>
 
-  <section>
-    <h2><span>1</span>준비물</h2>
+  <section id="install">
+    <h2><span>1</span>준비물과 설치</h2>
     <ul>
-      <li>윈도우 10·11 PC</li>
-      <li><b>한컴오피스 한글</b> — 변환은 PC에 설치된 한글이 직접 하므로 한글에서 저장한 것과 같은 결과가 나옵니다.</li>
-      <li><b>파이썬 3</b> (아나콘다도 됩니다)</li>
+      <li>윈도우 10·11, <b>한컴오피스 한글</b>, <b>파이썬 3</b>(아나콘다도 됨)</li>
+      <li>변환은 PC에 설치된 한글이 직접 하므로 한글에서 저장한 것과 같은 결과가 나옵니다.</li>
     </ul>
-  </section>
-
-  <section>
-    <h2><span>2</span>설치 (처음 한 번)</h2>
     <ol>
       <li>이 폴더를 원하는 위치에 둡니다. 예) <code>D:\유틸\HWP변환기</code></li>
-      <li><code>설치.bat</code>을 더블클릭합니다. 필요한 패키지(pywebview, pywin32)를 설치하고 바로가기를 만듭니다.</li>
+      <li><code>설치.bat</code>을 더블클릭합니다. 필요한 패키지(pywebview, pywin32, pypdf, reportlab, cryptography)를 설치하고 바탕화면 바로가기와 탐색기 ‘보내기’ 메뉴를 만듭니다.</li>
       <li>바탕화면의 <b>HWP 변환기</b>를 더블클릭해 실행합니다.</li>
     </ol>
-    <div class="note">작업 표시줄에 고정하려면 바탕화면 바로가기를 우클릭 → (더 많은 옵션 표시) → <b>작업 표시줄에 고정</b>.<br>폴더를 옮겼다면 <code>설치.bat</code>을 다시 실행해 바로가기를 새로 만드세요.</div>
+    <div class="note">v1.0에서 올리는 경우에도 <code>설치.bat</code>을 한 번 다시 실행하세요 (PDF 옵션용 패키지 설치). 기존 설정은 그대로 이어집니다.<br>작업 표시줄 고정: 바로가기 우클릭 → (더 많은 옵션 표시) → 작업 표시줄에 고정.</div>
   </section>
 
-  <section>
-    <h2><span>3</span>사용법</h2>
+  <section id="use">
+    <h2><span>2</span>사용법</h2>
     <ol>
-      <li>HWP 파일이나 폴더를 창에 <b>끌어다 놓습니다</b>. 여러 폴더의 파일을 한꺼번에 넣어도 됩니다. (파일 선택·폴더 선택 버튼도 있습니다)</li>
-      <li>찾은 문서 수와 폴더 목록이 나오면 <b>PDF / HWPX / 둘 다</b> 중 하나를 고르고 <b>변환 시작</b>을 누릅니다. 키보드 1·2·3과 Enter로도 됩니다.</li>
-      <li>변환된 파일은 <b>각 문서가 있던 폴더</b>에 같은 이름으로 저장됩니다. 예) <code>명세서.hwp → 명세서.pdf</code></li>
+      <li>HWP 파일이나 폴더를 창에 <b>끌어다 놓습니다</b>. 여러 폴더의 파일을 한꺼번에 넣어도 됩니다. (파일 선택·폴더 선택 버튼, 탐색기 우클릭 → 보내기 → HWP 변환기도 됨)</li>
+      <li>형식 선택 창에서 <b>PDF · HWPX · DOCX · TXT</b> 중 필요한 것을 <b>여러 개</b> 켤 수 있습니다 (키보드 1~4). PDF를 고르면 합본·워터마크·인쇄 제한을 이번 작업에만 켜고 끌 수 있습니다.</li>
+      <li><b>변환 시작</b>을 누르면 결과가 각 문서가 있던 폴더에 저장됩니다.</li>
     </ol>
-    <p>목록에서 결과 파일 열기·탐색기에서 보기를 바로 누를 수 있고, 실패한 문서는 <b>실패 다시 시도</b>로 한 번에 다시 돌릴 수 있습니다.</p>
-    <p><b>탐색기에서 바로 보내기:</b> 파일이나 폴더를 선택 → 우클릭 → (더 많은 옵션 표시) → 보내기 → <b>HWP 변환기</b>. 앱이 이미 켜져 있으면 그 창으로 넘어갑니다.</p>
-  </section>
-
-  <section>
-    <h2><span>4</span>설정</h2>
     <table>
-      <tr><th>변환 형식</th><td>매번 묻기(기본) / 항상 PDF / 항상 HWPX / 항상 둘 다. 형식 선택 창의 ‘다음부터 묻지 않기’를 체크해도 바뀝니다.</td></tr>
-      <tr><th>저장 위치</th><td>원본과 같은 폴더(기본) 또는 원본 폴더 안의 하위 폴더(예: <code>변환</code>).</td></tr>
-      <tr><th>같은 이름 파일이 있을 때</th><td>건너뛰기(기본) / 새 이름으로 저장 <code>파일명 (1).pdf</code> / 덮어쓰기. 건너뛰기면 같은 폴더를 다시 넣어도 이미 만든 파일은 다시 만들지 않습니다.</td></tr>
-      <tr><th>하위 폴더까지 찾기</th><td>폴더를 넣으면 그 안의 모든 하위 폴더에서 HWP를 찾습니다.</td></tr>
-      <tr><th>HWPX 파일도 PDF로</th><td>켜면 .hwpx 문서도 PDF 변환 대상에 넣습니다.</td></tr>
-      <tr><th>변환 기록</th><td>모든 결과가 <code>logs\변환기록_연-월.csv</code>에 남습니다 (엑셀로 열림).</td></tr>
+      <tr><th>PDF</th><td>보기·제출용. 어디서나 같은 모양으로 열림</td></tr>
+      <tr><th>HWPX</th><td>한글 개방형 표준 형식. 계속 편집할 문서</td></tr>
+      <tr><th>DOCX <span class="new">새 기능</span></th><td>워드 문서. 해외 대리인 송부·검토용 (한글의 워드 저장 기능을 씀)</td></tr>
+      <tr><th>TXT <span class="new">새 기능</span></th><td>글자만. 검색·AI 입력용. 기본은 UTF-8, 설정에서 ANSI(CP949)로 바꿀 수 있음</td></tr>
     </table>
-    <p>원본 문서는 읽기만 하고 수정하지 않습니다. 결과는 임시 이름으로 저장한 뒤 다 만들어지면 최종 이름으로 바꾸므로, 실패해도 반쯤 만들어진 파일이 남지 않습니다.</p>
+    <p>목록은 폴더별로 묶여 보이고, 결과 열기·탐색기에서 보기·<b>실패 다시 시도</b>를 바로 할 수 있습니다. ‘확인 필요’ 탭에는 쪽수가 맞지 않는 등 한번 열어 봐야 할 결과가 모입니다.</p>
   </section>
 
-  <section>
-    <h2><span>5</span>한글 보안 확인 창</h2>
-    <p>자동 변환으로 문서를 열 때 한글이 ‘파일에 접근하려는 시도’ 확인 창을 띄울 수 있습니다. 이때 <b>모두 허용</b>을 누르면 그 뒤로는 묻지 않습니다. 창이 떠 있는 동안 변환은 멈춰 있으니, 진행이 오래 멈추면 한글 창을 확인하세요.</p>
-    <p>창이 아예 뜨지 않게 하려면 한컴의 자동화 보안 모듈 <code>FilePathCheckerModule.dll</code>을 받아 <b>설정 → DLL 선택해서 등록</b>을 누르세요. 한글이 새로 실행될 때부터 적용됩니다.</p>
-  </section>
-
-  <section>
-    <h2><span>6</span>문제 해결</h2>
+  <section id="name">
+    <h2><span>3</span>파일 이름 규칙 <span class="new">새 기능</span></h2>
+    <p>설정 → 파일 이름에서 규칙을 정합니다. 아래 낱말을 넣으면 문서마다 채워집니다.</p>
     <table>
-      <tr><th>창 대신 브라우저로 열린다</th><td>pywebview가 설치되지 않은 경우입니다. <code>설치.bat</code>을 다시 실행하세요. 브라우저 모드에서도 파일 선택·폴더 선택 버튼으로 변환할 수 있습니다.</td></tr>
-      <tr><th>끌어다 놓아도 반응이 없다</th><td>파일 선택·폴더 선택 버튼을 쓰거나, 탐색기 보내기 메뉴를 이용하세요.</td></tr>
-      <tr><th>‘문서를 열지 못했습니다’</th><td>암호가 걸렸거나 손상된 문서입니다. 한글에서 직접 열어 확인하세요.</td></tr>
-      <tr><th>‘저장에 실패했습니다’</th><td>배포용(저장 제한) 문서일 수 있습니다. HWPX 저장이 계속 안 되면 한글 버전을 확인하세요.</td></tr>
+      <tr><th><code>{이름}</code></th><td>원래 파일 이름 (예: 명세서)</td></tr>
+      <tr><th><code>{사건번호}</code></th><td>파일 이름 → 상위 폴더 이름 순으로 찾은 관리번호. 기본 규칙은 <code>SP26-144</code>, <code>25OP0627US</code>, <code>10-2024-0141750</code> 형식을 찾습니다. 원래 이름에 이미 들어 있으면 두 번 붙이지 않습니다.</td></tr>
+      <tr><th><code>{날짜}</code></th><td>변환한 날짜. 20261215 / 261215 / 2026-12-15 중 선택</td></tr>
+      <tr><th><code>{폴더}</code></th><td>문서가 들어 있는 폴더 이름</td></tr>
+    </table>
+    <p>예) 규칙 <code>{사건번호}_{이름}_제출용</code> → <code>D:\사건\SP26-144 항균 흡입 모듈\명세서.hwp</code>는 <b>SP26-144_명세서_제출용.pdf</b>. 사건번호를 못 찾으면 그 칸과 구분자가 함께 빠져 <b>명세서_제출용.pdf</b>가 됩니다. 설정 화면에서 바로 미리 볼 수 있습니다.</p>
+  </section>
+
+  <section id="pdf">
+    <h2><span>4</span>PDF 옵션과 폴더별 합본 <span class="new">새 기능</span></h2>
+    <h3>워터마크</h3>
+    <p>‘사본’, ‘검토용 {사건번호}’ 같은 문구를 가운데 대각선·오른쪽 위·아래 가운데에 넣습니다. 진하기는 5~50%.</p>
+    <h3>인쇄·복사 제한</h3>
+    <p>PDF를 열 때는 암호가 필요 없고 인쇄·글자 복사·편집만 막습니다. 인쇄나 복사만 따로 허용할 수도 있습니다. 권한 암호를 비워 두면 임의 암호가 들어가 아무도 제한을 풀 수 없으니 원본 HWP를 보관하세요.</p>
+    <h3>쪽수 확인</h3>
+    <p>한글이 센 쪽수와 PDF 쪽수가 다르면 그 결과를 <b>확인 필요</b>(주황색)로 표시합니다. 누락된 쪽이 없는지 열어 보세요.</p>
+    <h3>폴더별 합본</h3>
+    <p>한 폴더에서 PDF가 2개 이상 만들어지면 한 파일로 합칩니다. 기본 이름은 <code>{폴더}_합본.pdf</code>, 순서는 이름에 <b>명세서 → 청구범위 → 요약서 → 도면</b>이 든 문서부터이고 나머지는 이름순입니다 (설정에서 바꿀 수 있음). 문서마다 책갈피가 들어갑니다.</p>
+  </section>
+
+  <section id="watch">
+    <h2><span>5</span>감시 폴더 <span class="new">새 기능</span></h2>
+    <ol>
+      <li>설정 → 감시 폴더에서 <b>감시할 폴더 선택</b> → 형식(여러 개 가능)·하위 폴더 여부를 고르고 <b>감시 폴더 추가</b>.</li>
+      <li>‘지금 폴더에 있는 문서도 변환’을 끄면 앞으로 들어오는 문서만 변환합니다.</li>
+      <li>폴더에 HWP가 들어오면 저장이 끝난 뒤(몇 초) 자동으로 변환합니다. 원본을 고쳐 저장하면 결과를 새로 만들어 덮어씁니다.</li>
+    </ol>
+    <p>감시는 앱이 켜져 있는 동안만 동작합니다. <b>윈도우를 켤 때 자동 실행</b>을 켜 두면 로그인할 때 최소화 상태로 켜집니다. 확인 주기는 5초~1분.</p>
+  </section>
+
+  <section id="etc">
+    <h2><span>6</span>기타 설정</h2>
+    <table>
+      <tr><th>멈춘 문서 건너뛰기 <span class="new">새 기능</span></th><td>한 문서가 정한 시간(기본 2분)보다 오래 걸리면 <b>이 앱이 띄운 한글만</b> 강제로 닫고 다음 문서로 넘어갑니다. 같은 문서의 다른 형식도 함께 건너뜁니다. 사용 중인 다른 한글 창은 건드리지 않습니다.</td></tr>
+      <tr><th>저장 위치</th><td>원본과 같은 폴더(기본) 또는 원본 폴더 안의 하위 폴더(예: <code>변환</code>)</td></tr>
+      <tr><th>같은 이름 파일</th><td>건너뛰기(기본) / 새 이름 <code>파일명 (1).pdf</code> / 덮어쓰기</td></tr>
+      <tr><th>변환 기록</th><td><code>logs\변환기록_연-월.csv</code>에 결과·쪽수·직접/감시 구분이 남습니다 (엑셀로 열림)</td></tr>
+    </table>
+    <p>원본 문서는 읽기만 하고 수정하지 않습니다. 결과는 임시 이름으로 만든 뒤 다 되면 최종 이름으로 바꾸므로, 실패해도 반쯤 만들어진 파일이 남지 않습니다.</p>
+  </section>
+
+  <section id="trouble">
+    <h2><span>7</span>한글 보안 창과 문제 해결</h2>
+    <p>자동 변환 중 한글이 ‘파일 접근 허용’ 창을 띄우면 <b>모두 허용</b>을 누르세요. 창을 아예 없애려면 한컴 자동화 보안 모듈(FilePathCheckerModule.dll)을 받아 설정 → 보안 창 → DLL 선택해서 등록.</p>
+    <table>
+      <tr><th>창 대신 브라우저로 열린다</th><td>pywebview가 설치되지 않은 경우입니다. <code>설치.bat</code>을 다시 실행하세요.</td></tr>
+      <tr><th>‘PDF 옵션용 패키지가 빠져 있습니다’</th><td><code>설치.bat</code>을 다시 실행하세요.</td></tr>
+      <tr><th>DOCX 저장 실패</th><td>쓰는 한글 버전이 워드 저장을 지원하지 않을 수 있습니다. 한글에서 직접 ‘다른 이름으로 저장 → Word 문서’가 되는지 확인하세요.</td></tr>
+      <tr><th>‘문서를 열지 못했습니다’</th><td>암호가 걸렸거나 손상된 문서입니다.</td></tr>
       <tr><th>오류 내용을 보고 싶다</th><td><code>실행_콘솔.bat</code>으로 실행하면 검은 창에 오류가 표시됩니다. 바로가기로 실행할 때의 오류는 <code>logs\app_error.log</code>에 남습니다.</td></tr>
     </table>
   </section>
 
-  <footer>HWP 변환기 v1.0.0 · © 2026 jkwoo · 이 프로그램은 있는 그대로 제공되며, 변환 결과는 중요한 문서라면 한 번 열어 확인하세요.</footer>
+  <footer>HWP 변환기 v1.1.0 · © 2026 jkwoo · 이 프로그램은 있는 그대로 제공되며, 중요한 문서는 변환 결과를 한 번 열어 확인하세요.</footer>
 </div>
 </body>
 </html>

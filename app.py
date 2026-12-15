@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""HWP 변환기 v1.0.0 - 한글(HWP) 문서를 PDF·HWPX로 일괄 변환해 원본 폴더에 저장한다.
+"""HWP 변환기 v1.1.0 - 한글(HWP) 문서를 PDF·HWPX·DOCX·TXT로 일괄 변환해 원본 폴더에 저장한다.
 
 실행 방식
   * 창 모드(기본): pywebview 창. 끌어다 놓은 파일·폴더의 실제 경로를 받아 원본 폴더에 바로 저장.
@@ -21,6 +21,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 import converter as cv  # noqa: E402
+import watcher as wt  # noqa: E402
 
 TITLE = 'HWP 변환기'
 UI_FILE = os.path.join(BASE, 'ui', 'index.html')
@@ -45,6 +46,9 @@ def _data_dir():
 DATA_DIR = _data_dir()
 LOG_DIR = os.path.join(DATA_DIR, 'logs')
 SETTINGS_FILE = os.path.join(DATA_DIR, 'settings.json')
+WATCH_STATE_FILE = os.path.join(DATA_DIR, 'watch_state.json')
+ENTRY_FILE = os.path.join(BASE, 'HWP변환기.pyw')
+AUTOSTART_NAME = 'HWP 변환기 자동실행.lnk'
 
 
 def _redirect_output_if_windowless():
@@ -63,11 +67,19 @@ class SettingsStore:
         try:
             with open(path, encoding='utf-8') as f:
                 saved = json.load(f)
-            for k, v in saved.items():
-                if k in self._data and isinstance(v, type(self._data[k])):
-                    self._data[k] = v
         except Exception:
-            pass
+            saved = {}
+        # v1.0 설정 이어받기
+        old = saved.get('ask_mode')
+        if old in ('pdf', 'hwpx', 'both'):
+            saved['ask_mode'] = 'fixed'
+            saved['fixed_formats'] = ['pdf', 'hwpx'] if old == 'both' else [old]
+        if 'last_format' in saved and 'last_formats' not in saved:
+            lf = saved['last_format']
+            saved['last_formats'] = ['pdf', 'hwpx'] if lf == 'both' else [lf]
+        for k, v in saved.items():
+            if k in self._data and isinstance(v, type(self._data[k])):
+                self._data[k] = v
 
     def get(self):
         with self._lock:
@@ -94,6 +106,7 @@ class Api:
         self._mode = mode
         self._store = SettingsStore(SETTINGS_FILE)
         self._jobs = cv.JobManager(self._store.get, LOG_DIR)
+        self._watcher = wt.FolderWatcher(self._store.get, self._jobs, WATCH_STATE_FILE)
         self._incoming = list(initial_paths or [])
         self._in_lock = threading.Lock()
         self._dialog_lock = threading.Lock()
@@ -115,6 +128,7 @@ class Api:
         return {
             'version': cv.APP_VERSION, 'mode': self._mode, 'settings': self._store.get(),
             'env': cv.check_environment(), 'data_dir': DATA_DIR,
+            'default_case_regex': cv.DEFAULT_CASE_REGEX, 'sample_path': SAMPLE_PATH,
         }
 
     def scan(self, paths, recursive=None, include_hwpx=None):
@@ -125,12 +139,92 @@ class Api:
         return cv.scan_paths(paths, recursive=rec, include_hwpx=inc, exclude_dir=exclude)
 
     def add_jobs(self, paths, formats, opts=None):
-        return self._jobs.add(paths, formats, opts or {})
+        return self._jobs.add(paths, formats, opts or {})['added']
 
     def state(self, since=0, epoch=0):
         st = self._jobs.state(int(since or 0), int(epoch or 0))
         st['incoming'] = self._pop_incoming()
+        s = self._store.get()
+        st['watch'] = {
+            'enabled': s['watch_enabled'], 'interval': s['watch_interval'],
+            'active': sum(1 for w in s['watch_folders'] if w.get('enabled', True)),
+            'last_scan': self._watcher.status['last_scan'], 'error': self._watcher.status['error'],
+        }
         return st
+
+    # ---- 파일 이름 규칙 미리보기
+    def preview_name(self, pattern, date_format, case_regex, samples=None, ext='.pdf'):
+        opts = {'date_format': date_format, 'case_regex': case_regex}
+        out = []
+        for p in (samples or [SAMPLE_PATH])[:3]:
+            out.append({'src': os.path.basename(p), 'case': cv.detect_case_no(p, case_regex),
+                        'out': cv.render_name(pattern, p, opts) + ext})
+        return out
+
+    def preview_merge_name(self, pattern, date_format, case_regex, folder=None):
+        folder = folder or os.path.dirname(SAMPLE_PATH)
+        pseudo = os.path.join(folder, os.path.basename(folder) + '.pdf')
+        return cv.render_name(pattern or '{폴더}_합본', pseudo,
+                              {'date_format': date_format, 'case_regex': case_regex}) + '.pdf'
+
+    # ---- 감시 폴더
+    def add_watch_folder(self, path, formats, recursive=False, include_existing=False):
+        path = os.path.normpath((path or '').strip().strip('"'))
+        if not os.path.isdir(path):
+            raise ValueError('폴더를 찾을 수 없습니다: %s' % path)
+        s = self._store.get()
+        folders = [w for w in s['watch_folders'] if os.path.normcase(w.get('path', '')) != os.path.normcase(path)]
+        formats = [f for f in cv.FORMAT_ORDER if f in (formats or [])] or ['pdf']
+        baseline = 0
+        if not include_existing:
+            inc = s['include_hwpx_for_pdf'] and 'pdf' in formats
+            baseline = self._watcher.baseline(path, bool(recursive), inc)
+        else:
+            self._watcher.forget(path)
+        folders.append({'path': path, 'formats': formats, 'recursive': bool(recursive), 'enabled': True})
+        data = self._store.update({'watch_folders': folders})
+        self._watcher.poke()
+        return {'settings': data, 'baseline': baseline}
+
+    def update_watch_folder(self, path, patch):
+        s = self._store.get()
+        folders = []
+        for w in s['watch_folders']:
+            w = dict(w)
+            if os.path.normcase(w.get('path', '')) == os.path.normcase(path):
+                for k in ('formats', 'recursive', 'enabled'):
+                    if k in (patch or {}):
+                        w[k] = patch[k]
+                w['formats'] = [f for f in cv.FORMAT_ORDER if f in w.get('formats', [])] or ['pdf']
+            folders.append(w)
+        data = self._store.update({'watch_folders': folders})
+        self._watcher.poke()
+        return data
+
+    def remove_watch_folder(self, path):
+        s = self._store.get()
+        folders = [w for w in s['watch_folders'] if os.path.normcase(w.get('path', '')) != os.path.normcase(path)]
+        return self._store.update({'watch_folders': folders})
+
+    def scan_watch_now(self):
+        self._watcher.poke()
+        return True
+
+    # ---- 윈도우 시작 시 자동 실행
+    def set_autostart(self, enabled):
+        enabled = bool(enabled)
+        if sys.platform == 'win32':
+            startup = os.path.join(os.environ.get('APPDATA', ''), 'Microsoft', 'Windows', 'Start Menu',
+                                   'Programs', 'Startup')
+            link = os.path.join(startup, AUTOSTART_NAME)
+            if enabled:
+                pythonw = os.path.join(os.path.dirname(sys.executable), 'pythonw.exe')
+                if not os.path.exists(pythonw):
+                    pythonw = sys.executable
+                make_shortcut(link, pythonw, '"%s" --minimized' % ENTRY_FILE, BASE, ICON_FILE)
+            elif os.path.exists(link):
+                os.remove(link)
+        return self._store.update({'autostart': enabled})
 
     def cancel(self):
         return self._jobs.cancel()
@@ -234,6 +328,22 @@ class Api:
             root.destroy()
 
 
+SAMPLE_PATH = os.path.join('D:' + os.sep if sys.platform == 'win32' else os.sep, '사건',
+                           'SP26-144 항균 흡입 모듈', '명세서.hwp')
+
+
+def make_shortcut(link, target, args, workdir, icon):
+    """PowerShell로 바로가기(.lnk)를 만든다. 경로는 환경 변수로 넘겨 한글·공백 문제를 피한다."""
+    env = dict(os.environ, HC_LINK=link, HC_TARGET=target, HC_ARGS=args, HC_DIR=workdir, HC_ICON=icon)
+    ps = ('$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut($env:HC_LINK); '
+          '$s.TargetPath = $env:HC_TARGET; $s.Arguments = $env:HC_ARGS; $s.WorkingDirectory = $env:HC_DIR; '
+          '$s.IconLocation = $env:HC_ICON + ",0"; $s.WindowStyle = 7; $s.Save()')
+    r = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], env=env,
+                       capture_output=True, text=True, creationflags=0x08000000)
+    if r.returncode != 0 or not os.path.exists(link):
+        raise RuntimeError('바로가기를 만들지 못했습니다: %s' % (r.stderr or '').strip()[:200])
+
+
 # ---------------------------------------------------------------- 한 번만 실행 (보내기 메뉴용)
 
 def send_to_running_instance(paths):
@@ -311,7 +421,7 @@ def _set_window_icon():
         traceback.print_exc()
 
 
-def run_window(api):
+def run_window(api, minimized=False):
     import webview
     from webview.dom import DOMEventHandler
 
@@ -322,8 +432,8 @@ def run_window(api):
         except Exception:
             pass
 
-    win = webview.create_window(TITLE, url=UI_FILE, js_api=api, width=1140, height=800,
-                                min_size=(860, 600), background_color='#F3F5F9')
+    win = webview.create_window(TITLE, url=UI_FILE, js_api=api, width=1180, height=820,
+                                min_size=(900, 620), background_color='#F3F5F9', minimized=minimized)
     api._window = win
     api._on_quit = win.destroy
 
@@ -455,13 +565,13 @@ def main(argv=None):
     api = Api(mode, paths)
     if mode == 'window':
         try:
-            run_window(api)
+            run_window(api, minimized='--minimized' in flags)
             return
         except Exception:
             traceback.print_exc()
             api._mode = 'browser'
             api._window = None
-    run_browser(api, open_browser='--no-open' not in flags,
+    run_browser(api, open_browser='--no-open' not in flags and '--minimized' not in flags,
                 port=int(os.environ.get('HWPCONV_PORT', '0')))
 
 

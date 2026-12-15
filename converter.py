@@ -2,44 +2,89 @@
 """HWP 변환기 - 변환 엔진(한글 COM)과 작업 큐.
 
 한글(한컴오피스)이 설치된 윈도우 PC에서 HWPFrame.HwpObject 자동화로
-HWP 문서를 PDF 또는 HWPX로 저장한다. 변환 결과는 원본과 같은 폴더(또는
-원본 폴더 안의 하위 폴더)에 저장한다.
+HWP 문서를 PDF·HWPX·DOCX·TXT로 저장한다. 결과는 원본과 같은 폴더(또는
+원본 폴더 안의 하위 폴더)에 파일 이름 규칙대로 저장하고, PDF는 필요하면
+워터마크·인쇄/복사 제한·폴더별 합본까지 처리한다.
 """
 import os
+import re
+import io
 import sys
 import csv
 import time
 import queue
 import random
 import string
-import threading
 import datetime
+import threading
 import traceback
+import subprocess
 
-APP_VERSION = '1.0.0'
+import pdfops
+
+APP_VERSION = '1.1.0'
 
 FORMATS = {
-    'pdf': {'label': 'PDF', 'hwp_format': 'PDF', 'ext': '.pdf'},
-    'hwpx': {'label': 'HWPX', 'hwp_format': 'HWPX', 'ext': '.hwpx'},
+    'pdf': {'label': 'PDF', 'ext': '.pdf', 'save': ['PDF']},
+    'hwpx': {'label': 'HWPX', 'ext': '.hwpx', 'save': ['HWPX']},
+    'docx': {'label': 'DOCX', 'ext': '.docx', 'save': ['OOXML', 'DOCX']},
+    'txt': {'label': 'TXT', 'ext': '.txt', 'save': ['UNICODE', 'TEXT']},
 }
+FORMAT_ORDER = ['pdf', 'hwpx', 'docx', 'txt']
+
+# 관리번호(SP26-144), 해외 관리번호(25OP0627US), 출원번호(10-2024-0141750)
+DEFAULT_CASE_REGEX = (r'(?<![A-Za-z0-9])(?:[A-Z]{1,4}\d{2}-\d{2,4}|\d{2}[A-Z]{2}\d{4}[A-Z]{2,3}'
+                      r'|(?:10|20|30|40)-\d{4}-\d{7})(?![0-9])')
+DATE_FORMATS = {'YYYYMMDD': '%Y%m%d', 'YYMMDD': '%y%m%d', 'YYYY-MM-DD': '%Y-%m-%d'}
 
 DEFAULT_SETTINGS = {
-    'ask_mode': 'ask',            # ask(매번 묻기) | pdf | hwpx | both
-    'recursive': True,            # 폴더를 넣으면 하위 폴더까지
-    'conflict': 'skip',           # 같은 이름 파일: skip | overwrite | rename
-    'save_mode': 'same',          # same(원본 폴더) | sub(원본 폴더 안 하위 폴더)
+    # 형식
+    'ask_mode': 'ask',              # ask(매번 묻기) | fixed(바로 변환)
+    'fixed_formats': ['pdf'],
+    'last_formats': ['pdf'],
+    # 저장
+    'save_mode': 'same',            # same(원본 폴더) | sub(원본 폴더 안 하위 폴더)
     'subfolder': '변환',
-    'hide_hwp': True,             # 변환 중 한글 창 숨기기
-    'include_hwpx_for_pdf': False,  # HWPX 파일도 PDF 변환 대상에 포함
+    'conflict': 'skip',             # skip | overwrite | rename
+    # 파일 이름 규칙
+    'name_pattern': '{이름}',
+    'date_format': 'YYYYMMDD',
+    'case_regex': DEFAULT_CASE_REGEX,
+    # PDF 옵션
+    'wm_enabled': False,
+    'wm_text': '사본',
+    'wm_position': 'diagonal',      # diagonal | top-right | bottom
+    'wm_opacity': 15,
+    'protect_enabled': False,
+    'protect_allow_print': False,
+    'protect_allow_copy': False,
+    'protect_owner_pw': '',
+    'verify_pages': True,
+    # 합본
+    'merge_pdf': False,
+    'merge_name': '{폴더}_합본',
+    'merge_order': '명세서, 청구범위, 요약서, 도면',
+    'merge_bookmarks': True,
+    # 감시 폴더
+    'watch_enabled': True,
+    'watch_interval': 10,
+    'watch_folders': [],
+    'autostart': False,
+    # 기타
+    'timeout_sec': 120,             # 0 = 끄기
+    'recursive': True,
+    'hide_hwp': True,
+    'include_hwpx_for_pdf': False,
+    'txt_encoding': 'utf-8',        # utf-8 | cp949
     'beep_when_done': True,
-    'last_format': 'pdf',         # 형식 선택 창에서 마지막으로 고른 형식
 }
 
 SKIP_DIR_NAMES = {'$recycle.bin', 'system volume information', '.git', 'node_modules', '__pycache__'}
 SCAN_LIMIT = 5000
-ENGINE_IDLE_QUIT_SEC = 45      # 작업이 없으면 한글을 닫기까지 기다리는 시간
+ENGINE_IDLE_QUIT_SEC = 45
 TEMP_PREFIX = '~hwpconv_'
 BAD_NAME_CHARS = '\\/:*?"<>|'
+NO_WINDOW = 0x08000000
 
 
 def is_mock():
@@ -53,8 +98,7 @@ def _is_temp_name(name):
 
 
 def clean_folder_name(name):
-    name = ''.join('_' if c in BAD_NAME_CHARS else c for c in (name or '')).strip().strip('.')
-    return name
+    return ''.join('_' if c in BAD_NAME_CHARS else c for c in (name or '')).strip().strip('.')
 
 
 def scan_paths(paths, recursive=True, include_hwpx=False, exclude_dir=None, limit=SCAN_LIMIT):
@@ -68,10 +112,9 @@ def scan_paths(paths, recursive=True, include_hwpx=False, exclude_dir=None, limi
 
     def add(p):
         key = os.path.normcase(os.path.abspath(p))
-        if key in seen:
-            return
-        seen.add(key)
-        files.append(os.path.abspath(p))
+        if key not in seen:
+            seen.add(key)
+            files.append(os.path.abspath(p))
 
     def want(name):
         return os.path.splitext(name)[1].lower() in exts and not _is_temp_name(name)
@@ -92,11 +135,9 @@ def scan_paths(paths, recursive=True, include_hwpx=False, exclude_dir=None, limi
             n_dirs += 1
             if recursive:
                 for root, dirs, names in os.walk(p):
-                    dirs[:] = sorted(
-                        d for d in dirs
-                        if d.lower() not in SKIP_DIR_NAMES and not d.startswith('.')
-                        and not (exclude_dir and d.lower() == exclude_dir)
-                    )
+                    dirs[:] = sorted(d for d in dirs
+                                     if d.lower() not in SKIP_DIR_NAMES and not d.startswith('.')
+                                     and not (exclude_dir and d.lower() == exclude_dir))
                     for n in sorted(names):
                         if want(n):
                             add(os.path.join(root, n))
@@ -116,8 +157,7 @@ def scan_paths(paths, recursive=True, include_hwpx=False, exclude_dir=None, limi
         else:
             missing.append(p)
 
-    folders = {}
-    out = []
+    folders, out = {}, []
     for f in files:
         folder = os.path.dirname(f)
         folders[folder] = folders.get(folder, 0) + 1
@@ -126,16 +166,86 @@ def scan_paths(paths, recursive=True, include_hwpx=False, exclude_dir=None, limi
         except OSError:
             size = 0
         out.append({'path': f, 'name': os.path.basename(f), 'folder': folder, 'size': size})
-    return {
-        'files': out,
-        'folders': [{'folder': k, 'count': v} for k, v in folders.items()],
-        'total': len(out),
-        'ignored': ignored,
-        'dirs': n_dirs,
-        'missing': missing,
-        'truncated': truncated,
-        'limit': limit,
+    return {'files': out, 'folders': [{'folder': k, 'count': v} for k, v in folders.items()],
+            'total': len(out), 'ignored': ignored, 'dirs': n_dirs, 'missing': missing,
+            'truncated': truncated, 'limit': limit}
+
+
+# ---------------------------------------------------------------- 파일 이름 규칙
+
+TOKENS = {'{이름}': 'name', '{name}': 'name', '{날짜}': 'date', '{date}': 'date',
+          '{사건번호}': 'case', '{case}': 'case', '{폴더}': 'folder', '{folder}': 'folder'}
+
+
+def _compile_case(regex):
+    try:
+        return re.compile(regex or DEFAULT_CASE_REGEX)
+    except re.error:
+        return re.compile(DEFAULT_CASE_REGEX)
+
+
+def detect_case_no(path, regex=None):
+    """파일 이름 → 상위 폴더 이름 순으로 사건(관리)번호를 찾는다."""
+    rx = _compile_case(regex)
+    p = os.path.abspath(path)
+    parts = [os.path.splitext(os.path.basename(p))[0]]
+    d = os.path.dirname(p)
+    for _ in range(6):
+        parts.append(os.path.basename(d))
+        nd = os.path.dirname(d)
+        if nd == d:
+            break
+        d = nd
+    for part in parts:
+        m = rx.search(part or '')
+        if m:
+            return m.group(0)
+    return ''
+
+
+def _clean(s):
+    return ''.join('_' if c in BAD_NAME_CHARS else c for c in s)
+
+
+def render_name(pattern, src, opts, when=None):
+    """이름 규칙을 적용한 파일 이름(확장자 제외)."""
+    stem = os.path.splitext(os.path.basename(src))[0]
+    folder = os.path.basename(os.path.dirname(os.path.abspath(src)))
+    when = datetime.datetime.fromtimestamp(when or time.time())
+    values = {
+        'date': when.strftime(DATE_FORMATS.get(opts.get('date_format'), '%Y%m%d')),
+        'case': detect_case_no(src, opts.get('case_regex')),
     }
+    # 원래 이름(또는 폴더 이름)에 이미 사건번호가 들어 있으면 두 번 붙이지 않는다
+    if values['case']:
+        uses = lambda keys: any(k in (pattern or '{이름}') for k in keys)
+        if (uses(('{이름}', '{name}')) and values['case'] in stem) or \
+                (uses(('{폴더}', '{folder}')) and values['case'] in folder):
+            values['case'] = ''
+    keep = {'name': '\x01', 'folder': '\x02'}  # 원래 이름은 손대지 않고 끝에 넣는다
+    out = pattern or '{이름}'
+    for tok, key in TOKENS.items():
+        out = out.replace(tok, keep[key] if key in keep else values[key])
+    out = _clean(out)
+    out = re.sub(r'([ _\-])[ _\-]+', r'\1', out)  # 빈 항목 때문에 생긴 구분자 겹침 정리
+    out = out.strip(' _-.')
+    out = out.replace('\x01', _clean(stem)).replace('\x02', _clean(folder)).strip()
+    return out or stem
+
+
+def fill_tokens(text, src, opts, when=None):
+    """워터마크 문구처럼 파일 이름이 아닌 글에 {날짜}·{사건번호}·{이름}·{폴더}를 채운다."""
+    when = datetime.datetime.fromtimestamp(when or time.time())
+    values = {
+        'name': os.path.splitext(os.path.basename(src))[0],
+        'folder': os.path.basename(os.path.dirname(os.path.abspath(src))),
+        'date': when.strftime(DATE_FORMATS.get(opts.get('date_format'), '%Y%m%d')),
+        'case': detect_case_no(src, opts.get('case_regex')),
+    }
+    out = text or ''
+    for tok, key in TOKENS.items():
+        out = out.replace(tok, values[key])
+    return re.sub(r'\s{2,}', ' ', out).strip()
 
 
 def plan_output(src, fmt, opts):
@@ -144,7 +254,7 @@ def plan_output(src, fmt, opts):
         sub = clean_folder_name(opts.get('subfolder'))
         if sub:
             folder = os.path.join(folder, sub)
-    stem = os.path.splitext(os.path.basename(src))[0]
+    stem = render_name(opts.get('name_pattern'), src, opts, opts.get('when'))
     return os.path.join(folder, stem + FORMATS[fmt]['ext'])
 
 
@@ -163,10 +273,60 @@ def resolve_conflict(dst, policy):
     return None, 'skip'
 
 
+def _natural(s):
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)', s)]
+
+
+def merge_sort_key(src, keywords):
+    stem = os.path.splitext(os.path.basename(src))[0]
+    idx = next((i for i, k in enumerate(keywords) if k and k in stem), len(keywords))
+    return (idx, _natural(stem))
+
+
+# ---------------------------------------------------------------- 텍스트 저장
+
+def _write_text(path, text, encoding):
+    if encoding == 'cp949':
+        with open(path, 'w', encoding='cp949', errors='replace', newline='') as f:
+            f.write(text)
+    else:
+        with open(path, 'w', encoding='utf-8-sig', newline='') as f:
+            f.write(text)
+
+
+def _reencode_text_file(path, encoding):
+    raw = open(path, 'rb').read()
+    if raw.startswith(b'\xff\xfe') or raw.startswith(b'\xfe\xff'):
+        text = raw.decode('utf-16')
+    elif raw.startswith(b'\xef\xbb\xbf'):
+        text = raw[3:].decode('utf-8', errors='replace')
+    else:
+        try:
+            text = raw.decode('utf-8')
+        except UnicodeDecodeError:
+            text = raw.decode('cp949', errors='replace')
+    _write_text(path, text, encoding)
+
+
 # ---------------------------------------------------------------- 엔진
 
 class EngineError(Exception):
     pass
+
+
+def _hwp_pids():
+    if sys.platform != 'win32':
+        return set()
+    try:
+        out = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq Hwp.exe', '/FO', 'CSV', '/NH'],
+                             capture_output=True, text=True, creationflags=NO_WINDOW, timeout=15)
+        pids = set()
+        for row in csv.reader(io.StringIO(out.stdout)):
+            if len(row) >= 2 and row[0].strip().lower() == 'hwp.exe' and row[1].strip().isdigit():
+                pids.add(int(row[1]))
+        return pids
+    except Exception:
+        return set()
 
 
 class HwpComEngine:
@@ -177,6 +337,7 @@ class HwpComEngine:
         self.hide = hide
         self.hwp = None
         self.security_ok = None
+        self.pids = set()
         self._co = False
 
     def start(self):
@@ -184,10 +345,14 @@ class HwpComEngine:
         import win32com.client
         pythoncom.CoInitialize()
         self._co = True
+        before = _hwp_pids()
         try:
             self.hwp = win32com.client.DispatchEx('HWPFrame.HwpObject')
         except Exception as e:
             raise EngineError('한글을 실행하지 못했습니다. 한컴오피스 한글이 설치되어 있는지 확인하세요. (%s)' % e)
+        # 이 앱이 띄운 한글 프로세스 하나만 기억한다 (멈췄을 때 이것만 종료)
+        new = _hwp_pids() - before
+        self.pids = new if len(new) == 1 else set()
         try:
             self.security_ok = bool(self.hwp.RegisterModule('FilePathCheckDLL', 'FilePathCheckerModule'))
         except Exception:
@@ -206,22 +371,65 @@ class HwpComEngine:
         except Exception:
             return False
 
-    def convert(self, src, dst, fmt):
+    def kill(self):
+        if not self.pids:
+            return False
+        for pid in self.pids:
+            try:
+                subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)], capture_output=True,
+                               creationflags=NO_WINDOW, timeout=15)
+            except Exception:
+                pass
+        return True
+
+    def convert(self, src, dst, fmt, txt_encoding='utf-8'):
         hwp = self.hwp
         in_fmt = 'HWPX' if src.lower().endswith('.hwpx') else 'HWP'
         opened = hwp.Open(src, in_fmt, 'forceopen:true;suspendpassword:true;versionwarning:false;lock:false')
         if not opened:
             raise EngineError('문서를 열지 못했습니다 (암호가 걸렸거나 손상된 문서일 수 있음)')
+        pages = None
         try:
-            ok = hwp.SaveAs(dst, FORMATS[fmt]['hwp_format'])
+            pages = int(hwp.PageCount)
+        except Exception:
+            pass
+        try:
+            ok = self._save_txt(dst, txt_encoding) if fmt == 'txt' else self._save_as(dst, fmt)
         finally:
             try:
                 hwp.Clear(1)  # 1 = 저장하지 않고 닫기 (원본은 절대 건드리지 않음)
             except Exception:
                 pass
         if not ok:
-            raise EngineError('%s 저장에 실패했습니다 (배포용 문서이거나 저장이 제한된 문서일 수 있음)'
+            raise EngineError('%s 저장에 실패했습니다 (배포용 문서이거나 이 한글 버전이 지원하지 않는 형식일 수 있음)'
                               % FORMATS[fmt]['label'])
+        if fmt == 'docx':
+            with open(dst, 'rb') as f:
+                if f.read(2) != b'PK':
+                    raise EngineError('DOCX로 저장하지 못했습니다 (이 한글 버전이 워드 저장을 지원하지 않을 수 있음)')
+        return {'pages': pages}
+
+    def _save_as(self, dst, fmt):
+        for f in FORMATS[fmt]['save']:
+            try:
+                if self.hwp.SaveAs(dst, f) and os.path.isfile(dst) and os.path.getsize(dst) > 0:
+                    return True
+            except Exception:
+                pass
+        return False
+
+    def _save_txt(self, dst, encoding):
+        try:
+            text = self.hwp.GetTextFile('UNICODE', '')
+        except Exception:
+            text = None
+        if isinstance(text, str):
+            _write_text(dst, text, encoding)
+            return True
+        if self._save_as(dst, 'txt'):
+            _reencode_text_file(dst, encoding)
+            return True
+        return False
 
     def stop(self):
         if self.hwp is not None:
@@ -244,27 +452,62 @@ class HwpComEngine:
 
 
 class MockEngine:
-    """한글이 없는 환경에서 화면·흐름을 시험하기 위한 모의 엔진."""
+    """한글이 없는 환경에서 화면·흐름을 시험하기 위한 모의 엔진.
+    파일 이름에 fail/실패가 있으면 실패, hang/멈춤이 있으면 응답 없음을 흉내낸다."""
     name = '모의'
 
     def __init__(self, hide=True):
         self.security_ok = True
+        self._killed = False
 
     def start(self):
         time.sleep(0.2)
+        self._killed = False
 
     def alive(self):
+        return not self._killed
+
+    def kill(self):
+        self._killed = True
         return True
 
-    def convert(self, src, dst, fmt):
+    def convert(self, src, dst, fmt, txt_encoding='utf-8'):
         time.sleep(float(os.environ.get('HWPCONV_MOCK_DELAY', '0.15')))
-        if 'fail' in os.path.basename(src).lower() or '실패' in os.path.basename(src):
+        base = os.path.basename(src).lower()
+        if 'hang' in base or '멈춤' in base:
+            t0 = time.time()
+            while not self._killed and time.time() - t0 < 600:
+                time.sleep(0.1)
+            raise EngineError('RPC 서버를 사용할 수 없습니다')
+        if 'fail' in base or '실패' in base:
             raise EngineError('문서를 열지 못했습니다 (암호가 걸렸거나 손상된 문서일 수 있음)')
-        with open(dst, 'wb') as f:
-            f.write(b'%PDF-1.4 mock\n' if fmt == 'pdf' else b'PK mock hwpx\n')
+        pages = 2 + len(base) % 4
+        if fmt == 'pdf':
+            _mock_pdf(dst, pages - (1 if '누락' in base else 0), os.path.basename(src))
+        elif fmt == 'txt':
+            _write_text(dst, '모의 텍스트: %s\r\n' % os.path.basename(src), txt_encoding)
+        else:
+            with open(dst, 'wb') as f:
+                f.write(b'PK mock ' + fmt.encode())
+        return {'pages': pages}
 
     def stop(self):
         pass
+
+
+def _mock_pdf(path, pages, title):
+    try:
+        from reportlab.pdfgen import canvas
+        c = canvas.Canvas(path, pagesize=(595, 842))
+        for i in range(pages):
+            c.setFont('Helvetica', 14)
+            c.drawString(60, 780, 'MOCK %s  page %d/%d' % (title.encode('ascii', 'replace').decode(), i + 1, pages))
+            c.rect(60, 100, 475, 640)
+            c.showPage()
+        c.save()
+    except Exception:
+        with open(path, 'wb') as f:
+            f.write(b'%PDF-1.4 mock\n')
 
 
 def make_engine(settings):
@@ -276,6 +519,7 @@ def make_engine(settings):
 def check_environment():
     info = {'platform': sys.platform, 'mock': is_mock(), 'pywin32': False,
             'hwp_registered': False, 'security_dll': ''}
+    info.update(pdfops.status())
     if is_mock():
         info.update(pywin32=True, hwp_registered=True)
         return info
@@ -318,6 +562,31 @@ def register_security_dll(path):
 # ---------------------------------------------------------------- 작업 큐
 
 ACTIVE = ('queued', 'running')
+PUBLIC_KEYS = ('id', 'kind', 'src', 'name', 'folder', 'fmt', 'status', 'msg', 'dst', 'rev', 'secs',
+               'pages', 'warn', 'source')
+
+
+def batch_options(settings, formats, overrides):
+    s, o = settings, overrides or {}
+
+    def pick(key, skey):
+        return o[key] if key in o and o[key] is not None else s[skey]
+
+    use_wm = bool(pick('wm', 'wm_enabled')) and (s.get('wm_text') or '').strip()
+    use_protect = bool(pick('protect', 'protect_enabled'))
+    return {
+        'conflict': o.get('conflict') or s['conflict'],
+        'save_mode': s['save_mode'], 'subfolder': s['subfolder'],
+        'name_pattern': s['name_pattern'], 'date_format': s['date_format'], 'case_regex': s['case_regex'],
+        'merge': bool(pick('merge', 'merge_pdf')) and 'pdf' in formats,
+        'merge_name': s['merge_name'], 'merge_order': s['merge_order'], 'merge_bookmarks': s['merge_bookmarks'],
+        'wm': {'text': s['wm_text'].strip(), 'position': s['wm_position'], 'opacity': s['wm_opacity']} if use_wm else None,
+        'protect': {'allow_print': s['protect_allow_print'], 'allow_copy': s['protect_allow_copy'],
+                    'owner_pw': s['protect_owner_pw']} if use_protect else None,
+        'verify_pages': s['verify_pages'], 'txt_encoding': s['txt_encoding'],
+        'source': o.get('source') or 'manual',
+        'when': time.time(),
+    }
 
 
 class JobManager:
@@ -328,16 +597,20 @@ class JobManager:
         self._log_lock = threading.Lock()
         self._items = []
         self._by_id = {}
+        self._batches = {}
         self._rev = 0
         self._epoch = 1
         self._seq = 0
+        self._bseq = 0
         self._q = queue.Queue()
         self._engine = None
+        self._current = None
         self.engine_state = 'idle'     # idle | starting | ready | error
         self.engine_msg = ''
         self.security_ok = None
         self._thread = threading.Thread(target=self._worker, name='hwp-worker', daemon=True)
         self._thread.start()
+        threading.Thread(target=self._monitor, name='hwp-timeout', daemon=True).start()
 
     # ---- 상태
     def _touch(self, item, **kw):
@@ -346,56 +619,56 @@ class JobManager:
             self._rev += 1
             item['rev'] = self._rev
 
-    def _public(self, it):
-        return {k: it[k] for k in ('id', 'src', 'name', 'folder', 'fmt', 'status', 'msg', 'dst', 'rev', 'secs')}
+    def _rev_bump(self):
+        with self._lock:
+            self._rev += 1
 
     def state(self, since_rev=0, epoch=0):
         with self._lock:
             full = epoch != self._epoch
-            items = [self._public(i) for i in self._items if full or i['rev'] > since_rev]
-            counts = {'queued': 0, 'running': 0, 'done': 0, 'skipped': 0, 'error': 0, 'canceled': 0}
+            items = [{k: i.get(k) for k in PUBLIC_KEYS} for i in self._items if full or i['rev'] > since_rev]
+            counts = {'queued': 0, 'running': 0, 'done': 0, 'skipped': 0, 'error': 0, 'canceled': 0, 'warn': 0}
             current = None
             for i in self._items:
                 counts[i['status']] = counts.get(i['status'], 0) + 1
+                if i.get('warn'):
+                    counts['warn'] += 1
                 if i['status'] == 'running':
                     current = {'name': i['name'], 'fmt': i['fmt'], 'since': i.get('started', 0)}
-            return {
-                'epoch': self._epoch, 'rev': self._rev, 'full': full, 'items': items,
-                'counts': counts, 'total': len(self._items), 'current': current,
-                'engine': {'state': self.engine_state, 'msg': self.engine_msg, 'security_ok': self.security_ok},
-                'now': time.time(),
-            }
+            return {'epoch': self._epoch, 'rev': self._rev, 'full': full, 'items': items, 'counts': counts,
+                    'total': len(self._items), 'current': current,
+                    'engine': {'state': self.engine_state, 'msg': self.engine_msg, 'security_ok': self.security_ok},
+                    'now': time.time()}
 
     # ---- 명령
-    def add(self, paths, formats, opts):
-        formats = [f for f in formats if f in FORMATS]
+    def add(self, paths, formats, overrides=None):
+        formats = [f for f in FORMAT_ORDER if f in (formats or [])]
         if not formats:
-            raise ValueError('변환 형식을 고르세요')
-        s = self._get_settings()
-        batch_opts = {
-            'conflict': opts.get('conflict') or s['conflict'],
-            'save_mode': opts.get('save_mode') or s['save_mode'],
-            'subfolder': opts.get('subfolder') if opts.get('subfolder') is not None else s['subfolder'],
-        }
+            raise ValueError('변환 형식을 하나 이상 고르세요')
+        opts = batch_options(self._get_settings(), formats, overrides)
         added = 0
         with self._lock:
+            self._bseq += 1
+            batch = {'id': self._bseq, 'opts': opts, 'items': [], 'rev': 1, 'merged_rev': 0,
+                     'merge_items': {}, 'merge_out': {}}
+            self._batches[batch['id']] = batch
             for p in paths:
                 for fmt in formats:
                     self._seq += 1
-                    item = {
-                        'id': self._seq, 'src': p, 'name': os.path.basename(p), 'folder': os.path.dirname(p),
-                        'fmt': fmt, 'status': 'queued', 'msg': '', 'dst': '', 'secs': None,
-                        'opts': batch_opts, 'rev': 0,
-                    }
+                    item = {'id': self._seq, 'kind': 'file', 'batch': batch['id'], 'src': p,
+                            'name': os.path.basename(p), 'folder': os.path.dirname(p), 'fmt': fmt,
+                            'status': 'queued', 'msg': '', 'dst': '', 'secs': None, 'pages': None,
+                            'warn': False, 'source': opts['source'], 'rev': 0}
                     self._items.append(item)
                     self._by_id[item['id']] = item
+                    batch['items'].append(item['id'])
                     if fmt == 'hwpx' and p.lower().endswith('.hwpx'):
                         self._touch(item, status='skipped', msg='이미 HWPX 문서입니다')
                         continue
                     self._touch(item)
                     self._q.put(item['id'])
                     added += 1
-        return added
+        return {'added': added, 'batch': batch['id']}
 
     def cancel(self):
         n = 0
@@ -410,9 +683,12 @@ class JobManager:
         n = 0
         with self._lock:
             for it in self._items:
-                if it['status'] in ('error', 'canceled'):
-                    self._touch(it, status='queued', msg='', secs=None)
+                if it['status'] in ('error', 'canceled') and it['kind'] == 'file':
+                    self._touch(it, status='queued', msg='', secs=None, warn=False)
                     self._q.put(it['id'])
+                    b = self._batches.get(it['batch'])
+                    if b:
+                        b['rev'] += 1
                     n += 1
         return n
 
@@ -422,6 +698,8 @@ class JobManager:
             removed = len(self._items) - len(keep)
             self._items = keep
             self._by_id = {i['id']: i for i in keep}
+            alive = {i['batch'] for i in keep}
+            self._batches = {k: v for k, v in self._batches.items() if k in alive}
             self._epoch += 1
         return removed
 
@@ -429,7 +707,7 @@ class JobManager:
         self.cancel()
         self._q.put(None)
 
-    # ---- 작업 스레드
+    # ---- 엔진
     def _start_engine(self):
         self.engine_state, self.engine_msg = 'starting', '한글을 실행하는 중'
         self._rev_bump()
@@ -450,10 +728,19 @@ class JobManager:
         self.engine_state, self.engine_msg = 'idle', ''
         self._rev_bump()
 
-    def _rev_bump(self):
-        with self._lock:
-            self._rev += 1
+    def _monitor(self):
+        """시간 제한을 넘긴 문서가 있으면 이 앱이 띄운 한글만 강제 종료한다."""
+        while True:
+            time.sleep(1.0)
+            it, eng = self._current, self._engine
+            if not it or it.get('_killed') or eng is None:
+                continue
+            limit = int(self._get_settings().get('timeout_sec') or 0)
+            if limit > 0 and time.time() - it.get('started', time.time()) > limit:
+                if eng.kill():
+                    it['_killed'] = limit
 
+    # ---- 작업 스레드
     def _worker(self):
         while True:
             try:
@@ -473,8 +760,7 @@ class JobManager:
                     self._start_engine()
                 except Exception as e:
                     self._engine = None
-                    self.engine_state = 'error'
-                    self.engine_msg = str(e)
+                    self.engine_state, self.engine_msg = 'error', str(e)
                     with self._lock:
                         for it in self._items:
                             if it['status'] == 'queued':
@@ -483,24 +769,29 @@ class JobManager:
                     continue
             try:
                 self._process(item)
-            except Exception as e:  # 예상하지 못한 오류도 목록에 남긴다
+            except Exception as e:
                 self._touch(item, status='error', msg='오류: %s' % e)
                 self._log(item, '실패')
                 traceback.print_exc()
+            finally:
+                self._current = None
+            try:
+                self._after_item(item)
+            except Exception:
+                traceback.print_exc()
 
     def _process(self, item):
-        o = item['opts']
+        b = self._batches.get(item['batch'])
+        o = b['opts'] if b else batch_options(self._get_settings(), [item['fmt']], {})
         src, fmt = item['src'], item['fmt']
         if not os.path.isfile(src):
-            self._touch(item, status='error', msg='원본 파일을 찾을 수 없습니다')
-            self._log(item, '실패')
+            self._fail(item, '원본 파일을 찾을 수 없습니다')
             return
         planned = plan_output(src, fmt, o)
         try:
             os.makedirs(os.path.dirname(planned), exist_ok=True)
         except OSError as e:
-            self._touch(item, status='error', msg='저장 폴더를 만들 수 없습니다: %s' % e)
-            self._log(item, '실패')
+            self._fail(item, '저장 폴더를 만들 수 없습니다: %s' % e)
             return
         dst, how = resolve_conflict(planned, o['conflict'])
         if dst is None:
@@ -508,18 +799,44 @@ class JobManager:
             self._log(item, '건너뜀')
             return
 
+        item.pop('_killed', None)
         self._touch(item, status='running', msg='변환 중', dst=dst, started=time.time())
+        self._current = item
         t0 = time.time()
         ext = FORMATS[fmt]['ext']
         rnd = ''.join(random.choice(string.ascii_lowercase + string.digits) for _ in range(8))
         tmp = os.path.join(os.path.dirname(dst), TEMP_PREFIX + rnd + ext)
+        tmp2 = os.path.join(os.path.dirname(dst), TEMP_PREFIX + rnd + '_p' + ext)
+        notes, warn, pages = [], False, None
         attempt = 0
         while True:
             attempt += 1
             try:
-                self._engine.convert(src, tmp, fmt)
-                if not os.path.isfile(tmp) or os.path.getsize(tmp) == 0:
+                info = self._engine.convert(src, tmp, fmt, o.get('txt_encoding', 'utf-8')) or {}
+                if fmt != 'txt' and (not os.path.isfile(tmp) or os.path.getsize(tmp) == 0):
                     raise EngineError('결과 파일이 만들어지지 않았습니다')
+                pages = info.get('pages')
+                if fmt == 'pdf':
+                    pdf_pages = pdfops.page_count(tmp)
+                    if o.get('verify_pages') and pages and pdf_pages is not None and pdf_pages != pages:
+                        warn = True
+                        notes.append('쪽수 다름: 한글 %d쪽 / PDF %d쪽' % (pages, pdf_pages))
+                    pages = pdf_pages or pages
+                    if o.get('wm') or o.get('protect'):
+                        wm = None
+                        if o.get('wm'):
+                            wm = dict(o['wm'], text=fill_tokens(o['wm']['text'], src, o, o.get('when')))
+                        try:
+                            pdfops.postprocess(tmp, tmp2, wm, o.get('protect'))
+                            os.replace(tmp2, tmp)
+                            if o.get('wm'):
+                                notes.append('워터마크')
+                            if o.get('protect'):
+                                notes.append('인쇄·복사 제한')
+                        except Exception as e:
+                            _silent_remove(tmp2)
+                            warn = True
+                            notes.append('PDF 옵션 미적용: %s' % e)
                 try:
                     os.replace(tmp, dst)
                 except PermissionError:
@@ -527,21 +844,117 @@ class JobManager:
                 break
             except Exception as e:
                 _silent_remove(tmp)
-                # 한글이 비정상 종료됐으면 다시 띄워 한 번 더 시도
+                _silent_remove(tmp2)
+                killed = item.get('_killed')
+                if killed:
+                    self._stop_engine()
+                    self._fail(item, '%d초 넘게 응답이 없어 건너뜀 (한글을 다시 시작함)' % killed,
+                               secs=round(time.time() - t0, 1))
+                    # 같은 문서의 다른 형식도 멈출 가능성이 높으므로 함께 건너뛴다
+                    with self._lock:
+                        for other in self._items:
+                            if (other['status'] == 'queued' and other['src'] == src
+                                    and other.get('batch') == item.get('batch')):
+                                self._fail(other, '같은 문서가 앞 형식에서 응답이 없어 건너뜀')
+                    return
                 if attempt == 1 and self._engine is not None and not self._engine.alive():
-                    try:
+                    try:  # 한글이 비정상 종료됐으면 다시 띄워 한 번 더 시도
                         self._stop_engine()
                         self._start_engine()
                         continue
                     except Exception as e2:
                         e = e2
                 msg = str(e) if isinstance(e, EngineError) else '변환 오류: %s' % e
-                self._touch(item, status='error', msg=msg, secs=round(time.time() - t0, 1))
-                self._log(item, '실패')
+                self._fail(item, msg, secs=round(time.time() - t0, 1))
                 return
-        secs = round(time.time() - t0, 1)
-        note = {'overwrite': ' · 덮어씀', 'rename': ' · 새 이름으로 저장'}.get(how, '')
-        self._touch(item, status='done', msg='완료' + note, secs=secs)
+        parts = ['완료']
+        if pages:
+            parts.append('%d쪽' % pages)
+        parts += notes
+        parts += {'overwrite': ['덮어씀'], 'rename': ['새 이름으로 저장']}.get(how, [])
+        self._touch(item, status='done', msg=' · '.join(parts), secs=round(time.time() - t0, 1),
+                    pages=pages, warn=warn)
+        self._log(item, '완료(확인 필요)' if warn else '완료')
+
+    def _fail(self, item, msg, secs=None):
+        self._touch(item, status='error', msg=msg, secs=secs)
+        self._log(item, '실패')
+
+    # ---- 폴더별 PDF 합본
+    def _after_item(self, item):
+        b = self._batches.get(item.get('batch'))
+        if not b or not b['opts'].get('merge') or item.get('kind') != 'file':
+            return
+        with self._lock:
+            if any(self._by_id[i]['status'] in ACTIVE for i in b['items'] if i in self._by_id):
+                return
+            if b['merged_rev'] == b['rev']:
+                return
+            b['merged_rev'] = b['rev']
+            groups = {}
+            for iid in b['items']:
+                it = self._by_id.get(iid)
+                if not it or it['fmt'] != 'pdf' or not it.get('dst'):
+                    continue
+                if it['status'] == 'done' or (it['status'] == 'skipped' and os.path.isfile(it['dst'])):
+                    groups.setdefault(it['folder'], []).append((it['src'], it['dst']))
+        for folder, parts in groups.items():
+            if len(parts) >= 2:
+                self._merge_folder(b, folder, parts)
+
+    def _merge_folder(self, b, folder, parts):
+        o = b['opts']
+        keywords = [k.strip() for k in re.split(r'[,\n]', o.get('merge_order') or '') if k.strip()]
+        parts = sorted(parts, key=lambda p: merge_sort_key(p[0], keywords))
+        out_dir = os.path.dirname(parts[0][1])
+        pseudo = os.path.join(folder, os.path.basename(folder) + '.pdf')
+        stem = render_name(o.get('merge_name') or '{폴더}_합본', pseudo, o, o.get('when'))
+        planned = os.path.join(out_dir, stem + '.pdf')
+        with self._lock:
+            mid = b['merge_items'].get(folder)
+            item = self._by_id.get(mid) if mid else None
+            if item is None:
+                self._seq += 1
+                item = {'id': self._seq, 'kind': 'merge', 'batch': b['id'], 'src': folder,
+                        'name': '합본 PDF (%d개 문서)' % len(parts), 'folder': folder, 'fmt': 'merge',
+                        'status': 'queued', 'msg': '', 'dst': '', 'secs': None, 'pages': None,
+                        'warn': False, 'source': o['source'], 'rev': 0}
+                self._items.append(item)
+                self._by_id[item['id']] = item
+                b['merge_items'][folder] = item['id']
+        previous = b['merge_out'].get(folder)
+        if previous:
+            dst, how = previous, 'overwrite'
+        else:
+            dst, how = resolve_conflict(planned, o['conflict'])
+        if dst is None:
+            self._touch(item, status='skipped', msg='같은 이름의 합본이 있어 건너뜀', dst=planned,
+                        name='합본 PDF (%d개 문서)' % len(parts))
+            self._log(item, '건너뜀')
+            return
+        self._touch(item, status='running', msg='합치는 중', dst=dst, name='합본 PDF (%d개 문서)' % len(parts))
+        t0 = time.time()
+        tmp = os.path.join(out_dir, TEMP_PREFIX + 'merge_%d.pdf' % item['id'])
+        try:
+            expected = sum((pdfops.page_count(p) or 0) for _, p in parts)
+            entries = [(p, os.path.splitext(os.path.basename(s))[0]) for s, p in parts]
+            total = pdfops.merge(entries, tmp, o.get('merge_bookmarks', True), o.get('protect'))
+            os.replace(tmp, dst)
+        except Exception as e:
+            _silent_remove(tmp)
+            self._fail(item, '합본을 만들지 못했습니다: %s' % e, secs=round(time.time() - t0, 1))
+            return
+        b['merge_out'][folder] = dst
+        warn = bool(expected and total != expected)
+        msg = ['완료', '%d개 문서' % len(parts), '%d쪽' % total]
+        if warn:
+            msg.append('쪽수 확인 필요 (합계 %d쪽)' % expected)
+        if how == 'overwrite':
+            msg.append('덮어씀')
+        elif how == 'rename':
+            msg.append('새 이름으로 저장')
+        self._touch(item, status='done', msg=' · '.join(msg), pages=total, warn=warn,
+                    secs=round(time.time() - t0, 1))
         self._log(item, '완료')
 
     # ---- 기록
@@ -551,21 +964,23 @@ class JobManager:
             now = datetime.datetime.now()
             path = os.path.join(self._log_dir, '변환기록_%s.csv' % now.strftime('%Y-%m'))
             new = not os.path.exists(path)
+            label = '합본' if item.get('kind') == 'merge' else FORMATS[item['fmt']]['label']
             with self._log_lock:
                 with open(path, 'a', newline='', encoding='utf-8-sig' if new else 'utf-8') as f:
                     w = csv.writer(f)
                     if new:
-                        w.writerow(['일시', '결과', '형식', '원본', '결과 파일', '메시지', '소요(초)'])
-                    w.writerow([now.strftime('%Y-%m-%d %H:%M:%S'), result, FORMATS[item['fmt']]['label'],
-                                item['src'], item.get('dst') or '', item.get('msg') or '',
-                                item.get('secs') if item.get('secs') is not None else ''])
+                        w.writerow(['일시', '결과', '형식', '원본', '결과 파일', '쪽수', '메시지', '소요(초)', '경로'])
+                    w.writerow([now.strftime('%Y-%m-%d %H:%M:%S'), result, label, item['src'],
+                                item.get('dst') or '', item.get('pages') or '', item.get('msg') or '',
+                                item.get('secs') if item.get('secs') is not None else '',
+                                '감시 폴더' if item.get('source') == 'watch' else '직접'])
         except Exception:
             pass
 
 
 def _silent_remove(p):
     try:
-        if os.path.exists(p):
+        if p and os.path.exists(p):
             os.remove(p)
     except OSError:
         pass

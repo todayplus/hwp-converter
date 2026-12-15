@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """HWP 변환기 설치 도우미 - 설치.bat이 실행한다.
 
-1) 필요한 파이썬 패키지(pywebview, pywin32) 설치
+1) 필요한 파이썬 패키지(pywebview, pywin32, pypdf, reportlab, cryptography) 설치
 2) 한글 자동화 등록 여부 확인
 3) 바탕화면 바로가기 + 탐색기 '보내기' 메뉴 만들기
 """
@@ -24,7 +24,7 @@ def need(module):
 
 def main():
     print('=' * 56)
-    print('  HWP 변환기 설치')
+    print('  HWP 변환기 v1.1.0 설치')
     print('  파이썬:', sys.executable, '(%d.%d)' % sys.version_info[:2])
     print('=' * 56)
     if sys.version_info < (3, 8):
@@ -37,6 +37,9 @@ def main():
         pkgs.append('pywebview')
     if need('win32com'):
         pkgs.append('pywin32')
+    for mod, pkg in (('pypdf', 'pypdf'), ('reportlab', 'reportlab'), ('cryptography', 'cryptography')):
+        if need(mod):  # PDF 합본·워터마크·인쇄 제한·쪽수 확인용
+            pkgs.append(pkg)
     if pkgs:
         print('  설치:', ', '.join(pkgs))
         rc = subprocess.call([sys.executable, '-m', 'pip', 'install', '--upgrade'] + pkgs)
