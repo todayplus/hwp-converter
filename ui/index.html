@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HWP 변환기</title>
+<link rel="icon" href="/icon.ico">
+<!--BOOT-->
+<style>
+:root{
+  --bg:#F3F5F9; --card:#FFFFFF; --line:#E2E7F0; --line2:#EDF0F6;
+  --ink:#172033; --ink2:#4A5468; --ink3:#8790A3;
+  --pri:#2F5BEA; --pri-d:#2449C4; --pri-soft:#EBF0FF;
+  --ok:#14915A; --ok-soft:#E6F6EE; --err:#D33A2C; --err-soft:#FDECEA;
+  --warn:#B96A00; --warn-soft:#FFF4E0; --skip:#7C879B; --skip-soft:#EFF1F5;
+  --pdf:#D33A2C; --hwpx:#2F5BEA;
+  --r:14px; --shadow:0 1px 2px rgba(20,32,60,.05),0 4px 16px rgba(20,32,60,.05);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Pretendard","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.45}
+input,select{font:inherit;color:inherit}
+svg{flex:none}
+.app{display:flex;flex-direction:column;height:100%}
+
+/* header */
+.top{display:flex;align-items:center;gap:12px;padding:14px 22px;background:var(--card);border-bottom:1px solid var(--line)}
+.logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(140deg,#3E6BF5,#2246C0);display:grid;place-items:center;color:#fff;box-shadow:0 2px 6px rgba(47,91,234,.35)}
+.brand h1{margin:0;font-size:17px;font-weight:700;letter-spacing:-.2px}
+.brand p{margin:0;font-size:12px;color:var(--ink3)}
+.sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--skip-soft);color:var(--ink2)}
+.pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.ready{background:var(--ok-soft);color:var(--ok)}
+.pill.starting{background:var(--warn-soft);color:var(--warn)}
+.pill.starting i{animation:blink 1s infinite}
+.pill.error{background:var(--err-soft);color:var(--err)}
+.pill.mock{background:#F1EBFF;color:#6B3FD4}
+@keyframes blink{50%{opacity:.25}}
+.btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:13.5px;transition:background .12s,border-color .12s}
+.btn:hover:not(:disabled){background:#F6F8FC;border-color:#D3DAE7}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.pri:hover:not(:disabled){background:var(--pri-d)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover:not(:disabled){background:#EEF1F6}
+.btn.sm{height:30px;padding:0 10px;font-size:12.5px;border-radius:8px}
+.btn.danger{color:var(--err)}
+
+/* layout */
+.main{flex:1;overflow:auto;padding:18px 22px 22px;display:flex;flex-direction:column;gap:14px}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;border-radius:12px;font-size:13px;border:1px solid}
+.banner.warn{background:var(--warn-soft);border-color:#F3D9A9;color:#7A4A00}
+.banner.info{background:var(--pri-soft);border-color:#D2DCFB;color:#23409E}
+.banner.err{background:var(--err-soft);border-color:#F5C9C4;color:#8E2219}
+.banner b{font-weight:700}
+.banner .x{margin-left:auto;border:0;background:none;opacity:.6;padding:0 2px;font-size:16px;line-height:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+
+/* drop zone */
+.drop{position:relative;display:flex;align-items:center;gap:22px;padding:22px 26px;border:2px dashed #C3CCDD;border-radius:var(--r);background:#FAFBFD;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--pri);background:var(--pri-soft)}
+.drop .ic{width:64px;height:64px;border-radius:16px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;color:var(--pri)}
+.drop h2{margin:0 0 3px;font-size:17px;letter-spacing:-.2px}
+.drop p{margin:0;color:var(--ink2);font-size:13px}
+.drop .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:12px;color:var(--ink2)}
+button.chip:hover{border-color:var(--pri);color:var(--pri)}
+.drop .acts{margin-left:auto;display:flex;gap:8px}
+
+/* progress */
+.prog{padding:16px 18px;display:flex;flex-direction:column;gap:11px}
+.prow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ptitle{font-weight:700;font-size:15px}
+.ptitle small{font-weight:500;color:var(--ink3);font-size:12.5px;margin-left:6px}
+.bar{height:9px;border-radius:99px;background:var(--line2);overflow:hidden;display:flex}
+.bar span{display:block;height:100%;transition:width .3s ease}
+.bar .b-ok{background:var(--ok)} .bar .b-skip{background:#B5BDCC} .bar .b-err{background:var(--err)}
+.counts{display:flex;gap:14px;font-size:12.5px;color:var(--ink2)}
+.counts span{display:inline-flex;align-items:center;gap:5px}
+.counts i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.now{font-size:12.5px;color:var(--ink2);display:flex;align-items:center;gap:8px;min-height:18px}
+.now .stuck{color:var(--warn);font-weight:600}
+
+/* list */
+.listcard{display:flex;flex-direction:column;min-height:260px;flex:1}
+.tabs{display:flex;align-items:center;gap:4px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.tab{border:0;background:none;padding:6px 11px;border-radius:8px;font-weight:600;color:var(--ink2);font-size:13px}
+.tab:hover{background:#F1F4F9}
+.tab.on{background:var(--pri-soft);color:var(--pri)}
+.tab em{font-style:normal;font-weight:600;color:var(--ink3);margin-left:3px;font-size:12px}
+.tab.on em{color:var(--pri)}
+.list{flex:1;overflow:auto;padding:4px 0 8px}
+.empty{padding:46px 20px;text-align:center;color:var(--ink3)}
+.empty b{display:block;color:var(--ink2);font-size:14px;margin-bottom:4px}
+.group{padding:2px 0}
+.gh{display:flex;align-items:center;gap:8px;padding:9px 16px 5px;color:var(--ink2);font-size:12.5px;position:sticky;top:0;background:linear-gradient(#fff 85%,rgba(255,255,255,0))}
+.gh .gpath{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;max-width:70%}
+.gh .gcount{color:var(--ink3)}
+.gh .btn{margin-left:auto}
+.row{display:grid;grid-template-columns:22px minmax(0,1fr) 58px minmax(140px,320px) 48px 64px;align-items:center;gap:10px;padding:7px 16px 7px 20px;border-top:1px solid var(--line2);font-size:13px}
+.row:hover{background:#FAFBFD}
+.row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.row .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;color:var(--ink3)}
+.badge{justify-self:start;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;letter-spacing:.3px}
+.badge.pdf{color:var(--pdf);background:var(--err-soft)}
+.badge.hwpx{color:var(--hwpx);background:var(--pri-soft)}
+.row .msg{font-size:12.5px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .secs{font-size:12px;color:var(--ink3);text-align:right}
+.row .acts{display:flex;gap:2px;justify-content:flex-end}
+.ib{width:28px;height:28px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--ink3)}
+.ib:hover{background:#EEF1F6;color:var(--ink)}
+.sti{width:18px;height:18px;border-radius:50%;display:grid;place-items:center}
+.st-queued .sti{border:2px solid #CDD4E1}
+.st-running .sti{border:2px solid var(--pri-soft);border-top-color:var(--pri);animation:spin .8s linear infinite}
+.st-done .sti{background:var(--ok);color:#fff}
+.st-error .sti{background:var(--err);color:#fff}
+.st-skipped .sti,.st-canceled .sti{background:#C4CBD8;color:#fff}
+.st-error .msg{color:var(--err);font-weight:600}
+.st-done .msg{color:var(--ok)}
+.st-running .msg{color:var(--pri);font-weight:600}
+@keyframes spin{to{transform:rotate(360deg)}}
+.list[data-filter="active"] .row:not(.st-queued):not(.st-running),
+.list[data-filter="error"] .row:not(.st-error),
+.list[data-filter="done"] .row:not(.st-done),
+.list[data-filter="skipped"] .row:not(.st-skipped):not(.st-canceled){display:none}
+.list[data-filter="active"] .group:not(:has(.st-queued,.st-running)),
+.list[data-filter="error"] .group:not(:has(.st-error)),
+.list[data-filter="done"] .group:not(:has(.st-done)),
+.list[data-filter="skipped"] .group:not(:has(.st-skipped,.st-canceled)){display:none}
+
+/* drag overlay */
+.overlay{position:fixed;inset:0;background:rgba(32,58,140,.12);backdrop-filter:blur(1px);display:none;align-items:center;justify-content:center;z-index:40;pointer-events:none}
+.overlay.on{display:flex}
+.overlay div{background:#fff;border:2px dashed var(--pri);border-radius:18px;padding:26px 40px;font-weight:700;font-size:16px;color:var(--pri);box-shadow:0 10px 40px rgba(20,40,110,.18)}
+
+/* modal */
+.scrim{position:fixed;inset:0;background:rgba(15,23,42,.42);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.scrim.on{display:flex}
+.modal{width:min(640px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#fff;border-radius:18px;box-shadow:0 24px 70px rgba(10,20,50,.28);padding:24px 26px 20px}
+.modal h3{margin:0;font-size:19px;letter-spacing:-.3px}
+.modal .lead{margin:4px 0 0;color:var(--ink2);font-size:13px}
+.flist{margin:14px 0 0;border:1px solid var(--line);border-radius:12px;max-height:150px;overflow:auto}
+.flist div{display:flex;gap:10px;padding:7px 12px;font-size:12.5px;border-top:1px solid var(--line2)}
+.flist div:first-child{border-top:0}
+.flist .p{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;color:var(--ink2)}
+.flist .c{color:var(--ink);font-weight:600}
+.fmts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.fmt{position:relative;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:14px 14px 12px;transition:border-color .12s,box-shadow .12s,background .12s}
+.fmt:hover{border-color:#B8C4DE}
+.fmt.on{border-color:var(--pri);background:#F7F9FF;box-shadow:0 0 0 3px rgba(47,91,234,.14)}
+.fmt .k{position:absolute;top:10px;right:11px;font-size:11px;color:var(--ink3);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+.fmt b{display:block;font-size:16px;margin:8px 0 2px}
+.fmt span{font-size:12px;color:var(--ink2);line-height:1.4;display:block}
+.fmt .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px}
+.opts{margin-top:16px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.opt{display:flex;align-items:center;gap:9px;color:var(--ink2)}
+.opt select{height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:#fff}
+.opt input[type=checkbox]{width:16px;height:16px;accent-color:var(--pri)}
+.mfoot{display:flex;align-items:center;gap:8px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line2)}
+.mfoot .hint{font-size:12px;color:var(--ink3)}
+.warnline{margin-top:10px;font-size:12.5px;color:var(--warn)}
+
+/* drawer */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:#fff;border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(10,20,50,.12);transform:translateX(105%);transition:transform .2s ease;z-index:45;display:flex;flex-direction:column}
+.drawer.on{transform:none}
+.dh{display:flex;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+.dh h3{margin:0;font-size:16px}
+.db{flex:1;overflow:auto;padding:6px 20px 24px}
+.sec{padding:14px 0;border-bottom:1px solid var(--line2)}
+.sec:last-child{border-bottom:0}
+.sec h4{margin:0 0 9px;font-size:13px;color:var(--ink)}
+.sec p.d{margin:6px 0 0;font-size:12px;color:var(--ink3);line-height:1.55}
+.radio{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px;color:var(--ink2)}
+.radio input{accent-color:var(--pri);width:15px;height:15px}
+.radio input[type=text]{width:110px;height:28px;border:1px solid var(--line);border-radius:7px;padding:0 8px;margin-left:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;background:#F6F8FB}
+.seg button{border:0;background:none;padding:5px 11px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.seg button.on{background:#fff;color:var(--pri);box-shadow:0 1px 3px rgba(20,32,60,.12)}
+.kv{font-size:12px;color:var(--ink3);word-break:break-all}
+.kv b{color:var(--ink2);font-weight:600}
+code{font-family:Consolas,"D2Coding",monospace;font-size:11.5px;background:#F2F4F8;padding:1px 5px;border-radius:5px}
+a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
+
+/* toasts */
+.toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:60;max-width:420px}
+.toast{background:#1C2436;color:#fff;padding:11px 14px;border-radius:12px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.22);animation:tin .18s ease;line-height:1.45}
+.toast.ok{background:#11713F} .toast.err{background:#A82A1E} .toast.warn{background:#8A5200}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+.foot{padding:0 22px 10px;font-size:11.5px;color:var(--ink3);display:flex;gap:10px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14h6M13 11.5l2.5 2.5-2.5 2.5"/></svg>
+    </div>
+    <div class="brand">
+      <h1>HWP 변환기</h1>
+      <p>한글 문서를 PDF·HWPX로 바꿔 원본 폴더에 바로 저장</p>
+    </div>
+    <div class="sp"></div>
+    <span id="engine" class="pill" title=""><i></i><span>한글 대기</span></span>
+    <button class="btn ghost" id="btnSettings" title="설정">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      설정
+    </button>
+  </header>
+
+  <main class="main">
+    <div id="banners"></div>
+
+    <section class="drop" id="drop">
+      <div class="ic">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/></svg>
+      </div>
+      <div>
+        <h2>HWP 파일이나 폴더를 여기에 끌어다 놓으세요</h2>
+        <p id="dropHint">여러 폴더의 파일을 한꺼번에 넣어도 각 문서가 있던 폴더에 저장됩니다.</p>
+        <div class="meta">
+          <button class="chip" id="chipFmt" title="변환 형식 설정">형식: 매번 묻기</button>
+          <button class="chip" id="chipSave" title="저장 위치 설정">저장: 원본 폴더</button>
+          <button class="chip" id="chipConflict" title="같은 이름 파일 처리">같은 이름: 건너뛰기</button>
+        </div>
+      </div>
+      <div class="acts">
+        <button class="btn" id="btnFiles">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>파일 선택</button>
+        <button class="btn" id="btnFolder">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>폴더 선택</button>
+      </div>
+    </section>
+
+    <section class="card prog" id="prog">
+      <div class="prow">
+        <div class="ptitle" id="ptitle">변환 대기 중<small id="psub"></small></div>
+        <div class="sp"></div>
+        <button class="btn sm" id="btnCancel" disabled>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>남은 작업 중지</button>
+        <button class="btn sm" id="btnRetry" disabled>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>실패 다시 시도</button>
+        <button class="btn sm" id="btnClear" disabled>완료 항목 지우기</button>
+        <button class="btn sm ghost" id="btnLogs" title="변환 기록(CSV) 폴더 열기">기록</button>
+      </div>
+      <div class="bar"><span class="b-ok" id="bOk" style="width:0"></span><span class="b-skip" id="bSkip" style="width:0"></span><span class="b-err" id="bErr" style="width:0"></span></div>
+      <div class="prow">
+        <div class="counts">
+          <span><i style="background:var(--ok)"></i>완료 <b id="cDone">0</b></span>
+          <span><i style="background:#B5BDCC"></i>건너뜀 <b id="cSkip">0</b></span>
+          <span><i style="background:var(--err)"></i>실패 <b id="cErr">0</b></span>
+          <span><i style="background:var(--line)"></i>대기 <b id="cQueue">0</b></span>
+        </div>
+        <div class="sp"></div>
+        <div class="now" id="now"></div>
+      </div>
+    </section>
+
+    <section class="card listcard">
+      <div class="tabs" id="tabs">
+        <button class="tab on" data-f="all">전체<em id="tAll">0</em></button>
+        <button class="tab" data-f="active">진행 중<em id="tActive">0</em></button>
+        <button class="tab" data-f="done">완료<em id="tDone">0</em></button>
+        <button class="tab" data-f="error">실패<em id="tErr">0</em></button>
+        <button class="tab" data-f="skipped">건너뜀·중지<em id="tSkip">0</em></button>
+      </div>
+      <div class="list" id="list" data-filter="all">
+        <div class="empty" id="empty"><b>아직 변환한 문서가 없습니다</b>위쪽 영역에 HWP 파일이나 폴더를 끌어다 놓으면 여기에 진행 상황이 표시됩니다.</div>
+      </div>
+    </section>
+  </main>
+  <div class="foot"><span id="ver">v1.0.0</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
+</div>
+
+<div class="overlay" id="overlay"><div>여기에 놓으면 변환 목록에 추가합니다</div></div>
+
+<!-- 형식 선택 창 -->
+<div class="scrim" id="scrim">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <h3 id="mTitle">한글 문서를 찾았습니다</h3>
+    <p class="lead" id="mLead"></p>
+    <div class="flist" id="mFolders"></div>
+    <div class="warnline" id="mWarn" hidden></div>
+    <div id="mBody">
+      <div class="fmts" id="mFmts">
+        <button class="fmt" data-fmt="pdf"><span class="k">1</span><span class="tag" style="color:var(--pdf);background:var(--err-soft)">PDF</span><b>PDF로 변환</b><span>보기·제출용. 어느 PC에서나 같은 모양으로 열립니다.</span></button>
+        <button class="fmt" data-fmt="hwpx"><span class="k">2</span><span class="tag" style="color:var(--hwpx);background:var(--pri-soft)">HWPX</span><b>HWPX로 변환</b><span>한글 개방형 표준 형식. 계속 편집할 문서용.</span></button>
+        <button class="fmt" data-fmt="both"><span class="k">3</span><span class="tag" style="color:var(--ink2);background:var(--skip-soft)">PDF + HWPX</span><b>둘 다</b><span>문서마다 PDF와 HWPX를 모두 만듭니다.</span></button>
+      </div>
+      <div class="opts">
+        <label class="opt" id="mRecWrap"><input type="checkbox" id="mRec"> 하위 폴더 안의 문서까지 포함</label>
+        <label class="opt">같은 이름의 결과 파일이 이미 있으면
+          <select id="mConflict"><option value="skip">건너뛰기</option><option value="rename">새 이름으로 저장 (파일명 (1))</option><option value="overwrite">덮어쓰기</option></select>
+        </label>
+        <label class="opt"><input type="checkbox" id="mRemember"> 다음부터 묻지 않고 이 형식으로 바로 변환 <span style="color:var(--ink3)">(설정에서 다시 바꿀 수 있음)</span></label>
+      </div>
+    </div>
+    <div class="mfoot">
+      <span class="hint" id="mHint">1·2·3으로 고르고 Enter로 시작</span>
+      <div class="sp"></div>
+      <button class="btn" id="mCancel">취소</button>
+      <button class="btn pri" id="mStart">변환 시작</button>
+    </div>
+  </div>
+</div>
+
+<!-- 설정 -->
+<aside class="drawer" id="drawer" aria-label="설정">
+  <div class="dh"><h3>설정</h3><div class="sp"></div><button class="btn ghost sm" id="dClose">닫기</button></div>
+  <div class="db">
+    <div class="sec">
+      <h4>변환 형식</h4>
+      <div class="seg" id="sAsk">
+        <button data-v="ask">매번 묻기</button><button data-v="pdf">항상 PDF</button><button data-v="hwpx">항상 HWPX</button><button data-v="both">항상 둘 다</button>
+      </div>
+      <p class="d">‘매번 묻기’는 파일을 넣을 때마다 형식 선택 창을 띄웁니다.</p>
+    </div>
+    <div class="sec">
+      <h4>저장 위치</h4>
+      <label class="radio"><input type="radio" name="sSave" value="same"> 원본 문서와 같은 폴더</label>
+      <label class="radio"><input type="radio" name="sSave" value="sub"> 원본 폴더 안의 하위 폴더 <input type="text" id="sSub" maxlength="40"></label>
+      <p class="d">파일 이름은 원본과 같고 확장자만 바뀝니다. 예) 명세서.hwp → 명세서.pdf</p>
+    </div>
+    <div class="sec">
+      <h4>같은 이름의 결과 파일이 있을 때</h4>
+      <div class="seg" id="sConflict"><button data-v="skip">건너뛰기</button><button data-v="rename">새 이름</button><button data-v="overwrite">덮어쓰기</button></div>
+      <p class="d">‘건너뛰기’면 같은 폴더를 다시 넣어도 이미 변환한 문서는 다시 만들지 않습니다.</p>
+    </div>
+    <div class="sec">
+      <h4>찾기 · 변환</h4>
+      <label class="radio"><input type="checkbox" id="sRec"> 폴더를 넣으면 하위 폴더까지 찾기</label>
+      <label class="radio"><input type="checkbox" id="sHwpx"> HWPX 파일도 PDF 변환 대상에 넣기</label>
+      <label class="radio"><input type="checkbox" id="sHide"> 변환하는 동안 한글 창 숨기기</label>
+      <label class="radio"><input type="checkbox" id="sBeep"> 모두 끝나면 알림음</label>
+    </div>
+    <div class="sec">
+      <h4>한글 보안 확인 창 없애기</h4>
+      <div class="kv" id="secState"></div>
+      <p class="d">자동 변환 중 한글이 ‘파일 접근 허용’ 창을 띄우면 <b>모두 허용</b>을 누르면 됩니다. 창이 아예 뜨지 않게 하려면 한컴의 자동화 보안 모듈(FilePathCheckerModule.dll)을 받아 아래 버튼으로 등록하세요. 등록 후에는 한글이 새로 실행될 때부터 적용됩니다. <a class="lnk" id="secLink">한컴 개발자 포럼에서 찾기</a></p>
+      <div style="margin-top:9px"><button class="btn sm" id="secPick">DLL 선택해서 등록</button></div>
+    </div>
+    <div class="sec">
+      <h4>기록 · 정보</h4>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="sLogs">변환 기록 폴더 열기</button><button class="btn sm danger" id="sQuit" hidden>앱 종료</button></div>
+      <p class="d" id="sInfo"></p>
+    </div>
+  </div>
+</aside>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+'use strict';
+const BOOT = window.__HWPCONV__ || null;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const base = p => String(p || '').split(/[\\/]/).pop();
+
+const FMT = {pdf: 'PDF', hwpx: 'HWPX'};
+const ST_LABEL = {queued: '대기', running: '변환 중', done: '완료', skipped: '건너뜀', error: '실패', canceled: '중지됨'};
+const ASK_LABEL = {ask: '매번 묻기', pdf: '항상 PDF', hwpx: '항상 HWPX', both: '항상 PDF + HWPX'};
+const CONFLICT_LABEL = {skip: '건너뛰기', rename: '새 이름으로 저장', overwrite: '덮어쓰기'};
+
+const S = {
+  mode: BOOT ? 'browser' : 'window', settings: null, env: null, version: '',
+  rows: new Map(), groups: new Map(), epoch: 0, rev: 0,
+  wasActive: false, securityNoted: false, pending: null, dropWait: null,
+};
+
+/* ---------------- 파이썬 연결 */
+const bridge = {
+  async call(name, ...args) {
+    if (S.mode === 'browser') {
+      const r = await fetch('/api/' + name, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Token': BOOT.token}, body: JSON.stringify({args})});
+      if (!r.ok) throw new Error('앱과 연결이 끊겼습니다');
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || '오류');
+      return j.result;
+    }
+    return window.pywebview.api[name](...args);
+  }
+};
+function whenReady() {
+  if (S.mode === 'browser') return Promise.resolve();
+  if (window.pywebview && window.pywebview.api && window.pywebview.api.init) return Promise.resolve();
+  return new Promise(res => window.addEventListener('pywebviewready', res, {once: true}));
+}
+
+/* ---------------- 알림 */
+function toast(msg, kind = '', ms = 4200) {
+  const t = document.createElement('div');
+  t.className = 'toast ' + kind; t.innerHTML = msg;
+  $('#toasts').appendChild(t);
+  setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 320); }, ms);
+}
+function beep() {
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)(); const t = ac.currentTime;
+    [[0, 784], [0.15, 1046]].forEach(([d, f]) => {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.16, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.16);
+      o.connect(g).connect(ac.destination); o.start(t + d); o.stop(t + d + 0.18);
+    });
+    setTimeout(() => ac.close(), 700);
+  } catch (e) {}
+}
+
+/* ---------------- 배너 */
+function renderBanners() {
+  const b = []; const env = S.env || {};
+  if (env.mock) b.push(['info', '<b>모의 엔진으로 실행 중</b> — 한글 없이 화면과 흐름만 시험합니다. 실제 변환은 한글이 설치된 윈도우 PC에서 됩니다.']);
+  else {
+    if (!env.pywin32) b.push(['err', '<b>pywin32가 설치되어 있지 않습니다.</b> 앱 폴더의 <code>설치.bat</code>을 다시 실행하세요.']);
+    if (!env.hwp_registered) b.push(['err', '<b>이 PC에서 한글 자동화를 찾지 못했습니다.</b> 한컴오피스 한글이 설치되어 있어야 변환할 수 있습니다. 설치되어 있다면 한글을 한 번 실행한 뒤 앱을 다시 켜 보세요.']);
+  }
+  if (S.mode === 'browser') b.push(['warn', '<b>브라우저 모드</b> — 브라우저는 보안상 끌어다 놓은 파일의 위치를 알려주지 않아, 이 모드에서는 <b>파일 선택·폴더 선택</b> 버튼으로 추가하세요. 끌어다 놓기를 쓰려면 <code>설치.bat</code>으로 창 모드를 설치하세요.']);
+  $('#banners').innerHTML = b.map(([k, h], i) => `<div class="banner ${k}" data-i="${i}"><div>${h}</div></div>`).join('');
+  $('#banners').style.display = b.length ? '' : 'none';
+}
+function securityBanner() {
+  if (S.securityNoted) return; S.securityNoted = true;
+  const el = document.createElement('div');
+  el.className = 'banner info';
+  el.innerHTML = '<div><b>한글 보안 확인 창이 뜨면 ‘모두 허용’을 누르세요.</b> 창이 뜨는 동안에는 변환이 멈춰 있습니다. 창을 없애려면 <a class="lnk" data-open-settings>설정 → 보안 모듈 등록</a>을 이용하세요.</div><button class="x" title="닫기">×</button>';
+  el.querySelector('.x').onclick = () => el.remove();
+  el.querySelector('[data-open-settings]').onclick = openDrawer;
+  $('#banners').style.display = ''; $('#banners').appendChild(el);
+}
+
+/* ---------------- 설정 */
+function applySettingsUI() {
+  const s = S.settings;
+  $('#chipFmt').textContent = '형식: ' + ASK_LABEL[s.ask_mode];
+  $('#chipSave').textContent = '저장: ' + (s.save_mode === 'sub' ? `원본 폴더\\${s.subfolder || '변환'}` : '원본 폴더');
+  $('#chipConflict').textContent = '같은 이름: ' + CONFLICT_LABEL[s.conflict];
+  $('#dropHint').textContent = (s.recursive ? '폴더를 넣으면 하위 폴더까지 찾습니다. ' : '폴더를 넣으면 그 폴더의 문서만 찾습니다. ') + '여러 폴더의 파일을 한꺼번에 넣어도 각 문서가 있던 폴더에 저장됩니다.';
+  $$('#sAsk button').forEach(b => b.classList.toggle('on', b.dataset.v === s.ask_mode));
+  $$('#sConflict button').forEach(b => b.classList.toggle('on', b.dataset.v === s.conflict));
+  $$('input[name=sSave]').forEach(r => r.checked = r.value === s.save_mode);
+  $('#sSub').value = s.subfolder; $('#sRec').checked = s.recursive; $('#sHwpx').checked = s.include_hwpx_for_pdf;
+  $('#sHide').checked = s.hide_hwp; $('#sBeep').checked = s.beep_when_done;
+  const dll = (S.env || {}).security_dll;
+  $('#secState').innerHTML = dll ? `<b>등록됨</b> · ${esc(dll)}` : '<b>등록 안 됨</b>';
+}
+async function saveSettings(patch) {
+  try { S.settings = await bridge.call('save_settings', patch); applySettingsUI(); }
+  catch (e) { toast('설정을 저장하지 못했습니다: ' + esc(e.message), 'err'); }
+}
+function openDrawer() { $('#drawer').classList.add('on'); }
+function closeDrawer() { $('#drawer').classList.remove('on'); }
+
+/* ---------------- 목록 */
+function groupEl(folder) {
+  let g = S.groups.get(folder);
+  if (g) return g;
+  const el = document.createElement('section');
+  el.className = 'group';
+  el.innerHTML = `<header class="gh">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      <span class="gpath" title="${esc(folder)}"><bdi>${esc(folder)}</bdi></span><span class="gcount"></span>
+      <button class="btn sm ghost" data-act="folder">폴더 열기</button></header><div class="rows"></div>`;
+  el.querySelector('[data-act=folder]').onclick = () => bridge.call('open_path', folder, false);
+  $('#list').appendChild(el);
+  g = {el, rows: el.querySelector('.rows'), count: 0};
+  S.groups.set(folder, g);
+  $('#empty').style.display = 'none';
+  return g;
+}
+const ICON_OK = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const ICON_X = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const ICON_DASH = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M6 12h12"/></svg>';
+const ICON_OPEN = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg>';
+const ICON_REVEAL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="2.2"/></svg>';
+
+function upsertRow(it) {
+  let r = S.rows.get(it.id);
+  if (!r) {
+    const g = groupEl(it.folder);
+    const el = document.createElement('div');
+    el.className = 'row'; el.dataset.id = it.id;
+    el.innerHTML = `<span class="sti"></span><div class="fn"><div class="nm"></div><div class="sub"></div></div>
+      <span class="badge ${it.fmt}">${FMT[it.fmt]}</span><span class="msg"></span><span class="secs"></span>
+      <span class="acts"><button class="ib" data-act="open" title="결과 파일 열기">${ICON_OPEN}</button><button class="ib" data-act="reveal" title="탐색기에서 보기">${ICON_REVEAL}</button></span>`;
+    g.rows.appendChild(el); g.count++;
+    g.el.querySelector('.gcount').textContent = `· ${g.count}건`;
+    r = {el, g}; S.rows.set(it.id, r);
+  }
+  r.it = it;
+  const el = r.el;
+  el.className = 'row st-' + it.status;
+  el.querySelector('.sti').innerHTML = it.status === 'done' ? ICON_OK : it.status === 'error' ? ICON_X : (it.status === 'skipped' || it.status === 'canceled') ? ICON_DASH : '';
+  el.querySelector('.nm').textContent = it.name; el.querySelector('.nm').title = it.src;
+  const out = it.dst ? base(it.dst) : base(it.name).replace(/\.[^.]+$/, '') + '.' + it.fmt;
+  el.querySelector('.sub').textContent = '→ ' + out;
+  const m = el.querySelector('.msg'); m.textContent = it.msg || ST_LABEL[it.status]; m.title = it.msg || '';
+  el.querySelector('.secs').textContent = it.secs != null ? it.secs + '초' : '';
+  el.querySelector('[data-act=open]').style.visibility = it.status === 'done' ? 'visible' : 'hidden';
+}
+
+function resetList() {
+  S.rows.clear(); S.groups.clear();
+  $$('#list .group').forEach(g => g.remove());
+  $('#empty').style.display = '';
+}
+
+function applyState(st) {
+  if (st.full) resetList();
+  for (const it of st.items) upsertRow(it);
+  S.epoch = st.epoch; S.rev = st.rev;
+  if (st.full && S.groups.size === 0) $('#empty').style.display = '';
+
+  const c = st.counts, total = st.total || 0;
+  const pct = n => total ? (n / total * 100).toFixed(2) + '%' : '0';
+  $('#bOk').style.width = pct(c.done); $('#bSkip').style.width = pct(c.skipped + c.canceled); $('#bErr').style.width = pct(c.error);
+  $('#cDone').textContent = c.done; $('#cSkip').textContent = c.skipped + c.canceled; $('#cErr').textContent = c.error; $('#cQueue').textContent = c.queued + c.running;
+  $('#tAll').textContent = total; $('#tActive').textContent = c.queued + c.running; $('#tDone').textContent = c.done; $('#tErr').textContent = c.error; $('#tSkip').textContent = c.skipped + c.canceled;
+  const finished = c.done + c.skipped + c.error + c.canceled;
+  const active = c.queued + c.running > 0;
+  $('#ptitle').firstChild.nodeValue = active ? `변환 중 ${finished} / ${total}` : (total ? `${total}건 처리 완료` : '변환 대기 중');
+  $('#psub').textContent = active ? `· ${Math.round(finished / Math.max(total, 1) * 100)}%` : '';
+  $('#btnCancel').disabled = !c.queued; $('#btnRetry').disabled = !(c.error + c.canceled); $('#btnClear').disabled = !(c.done + c.skipped + c.canceled);
+
+  const now = $('#now');
+  if (st.current) {
+    const sec = Math.max(0, Math.round(st.now - st.current.since));
+    now.innerHTML = `<span>변환 중: <b>${esc(st.current.name)}</b> → ${FMT[st.current.fmt]}</span>` +
+      (sec >= 45 ? ` <span class="stuck">${sec}초째 — 한글에 확인 창이 떠 있는지 확인하세요</span>` : '');
+  } else if (st.engine.state === 'starting') now.textContent = '한글을 실행하는 중…';
+  else now.textContent = '';
+
+  // 엔진 표시
+  const pill = $('#engine'); const env = S.env || {};
+  const map = {idle: ['', '한글 대기'], starting: ['starting', '한글 실행 중'], ready: ['ready', '한글 연결됨'], error: ['error', '한글 오류']};
+  let [cls, label] = map[st.engine.state] || map.idle;
+  if (env.mock) { cls = 'mock'; label = '모의 엔진 · ' + label.replace('한글 ', ''); }
+  pill.className = 'pill ' + cls; pill.querySelector('span').textContent = label; pill.title = st.engine.msg || '';
+  if (st.engine.state === 'ready' && st.engine.security_ok === false && !env.security_dll) securityBanner();
+  if (st.engine.state === 'error' && st.engine.msg && S.lastEngineErr !== st.engine.msg) { S.lastEngineErr = st.engine.msg; toast(esc(st.engine.msg), 'err', 8000); }
+
+  // 끝났을 때 알림
+  if (S.wasActive && !active && total) {
+    const msg = `변환을 마쳤습니다 — 완료 ${c.done} · 건너뜀 ${c.skipped + c.canceled} · 실패 ${c.error}`;
+    toast(msg, c.error ? 'warn' : 'ok', 6000);
+    if (S.settings.beep_when_done) beep();
+  }
+  S.wasActive = active;
+}
+
+async function poll() {
+  try {
+    const st = await bridge.call('state', S.rev, S.epoch);
+    applyState(st);
+    if (st.incoming && st.incoming.length) handlePaths(st.incoming, st.incoming.length, '보내기');
+  } catch (e) { console.error(e); }
+  setTimeout(poll, S.wasActive ? 350 : 800);
+}
+
+/* ---------------- 파일 받기 → 형식 선택 → 변환 */
+async function handlePaths(paths, droppedCount, source) {
+  if (S.pending) { // 형식 선택 창이 열려 있으면 합쳐서 다시 찾기
+    S.pending.paths = [...S.pending.paths, ...paths];
+    await rescan(); return;
+  }
+  if (!paths.length) {
+    if (droppedCount) toast('끌어다 놓은 항목의 위치를 확인하지 못했습니다. <b>파일 선택·폴더 선택</b> 버튼을 이용해 주세요.', 'warn', 7000);
+    return;
+  }
+  if (droppedCount > paths.length) toast(`${droppedCount - paths.length}개 항목은 위치를 확인하지 못해 제외했습니다.`, 'warn', 6000);
+  let scan;
+  try { scan = await bridge.call('scan', paths, null, null); }
+  catch (e) { toast('파일을 찾는 중 오류: ' + esc(e.message), 'err'); return; }
+  const mode = S.settings.ask_mode;
+  if (mode === 'ask' || !scan.total) openModal(paths, scan);
+  else {
+    await startJobs(scan, mode === 'both' ? ['pdf', 'hwpx'] : [mode], {conflict: S.settings.conflict});
+    toast(`${scan.total}개 문서를 ${ASK_LABEL[mode].replace('항상 ', '')}로 변환합니다 <span style="opacity:.7">(형식 설정: 설정 → 변환 형식)</span>`, '', 4500);
+  }
+}
+
+function openModal(paths, scan) {
+  S.pending = {paths, scan, fmt: S.settings.last_format || 'pdf', recursive: S.settings.recursive};
+  $('#mConflict').value = S.settings.conflict;
+  $('#mRemember').checked = false;
+  $('#mRec').checked = S.pending.recursive;
+  renderModal();
+  $('#scrim').classList.add('on');
+  setTimeout(() => $('#mStart').focus(), 30);
+}
+function renderModal() {
+  const {scan, fmt} = S.pending; const has = scan.total > 0;
+  $('#mTitle').textContent = has ? `한글 문서 ${scan.total}개를 찾았습니다` : '변환할 한글 문서가 없습니다';
+  const where = S.settings.save_mode === 'sub' ? `각 폴더 안의 ‘${S.settings.subfolder || '변환'}’ 폴더` : '각 문서와 같은 폴더';
+  $('#mLead').textContent = has ? `폴더 ${scan.folders.length}곳 · 결과는 ${where}에 저장됩니다.`
+    : (scan.ignored ? `HWP가 아닌 파일 ${scan.ignored}개는 건너뛰었습니다.` : '넣은 폴더에서 HWP 파일을 찾지 못했습니다.');
+  $('#mFolders').innerHTML = scan.folders.map(f => `<div><span class="p" title="${esc(f.folder)}"><bdi>${esc(f.folder)}</bdi></span><span class="c">${f.count}개</span></div>`).join('');
+  $('#mFolders').style.display = scan.folders.length ? '' : 'none';
+  const warns = [];
+  if (scan.truncated) warns.push(`문서가 너무 많아 처음 ${scan.limit}개까지만 담았습니다.`);
+  if (scan.missing && scan.missing.length) warns.push(`찾을 수 없는 경로 ${scan.missing.length}개: ${esc(scan.missing.slice(0, 2).map(base).join(', '))}${scan.missing.length > 2 ? ' 등' : ''}`);
+  if (has && scan.ignored) warns.push(`HWP가 아닌 파일 ${scan.ignored}개는 제외했습니다.`);
+  $('#mWarn').innerHTML = warns.join('<br>'); $('#mWarn').hidden = !warns.length;
+  $('#mRecWrap').style.display = scan.dirs ? '' : 'none';
+  $('#mBody').style.display = has ? '' : 'none';
+  $('#mFmts').querySelectorAll('.fmt').forEach(b => b.classList.toggle('on', b.dataset.fmt === fmt));
+  $('#mStart').style.display = has ? '' : 'none';
+  $('#mHint').style.visibility = has ? '' : 'hidden';
+  $('#mCancel').textContent = has ? '취소' : '닫기';
+}
+async function rescan() {
+  const p = S.pending; if (!p) return;
+  try { p.scan = await bridge.call('scan', p.paths, p.recursive, null); renderModal(); }
+  catch (e) { toast('파일을 찾는 중 오류: ' + esc(e.message), 'err'); }
+}
+function closeModal() { S.pending = null; $('#scrim').classList.remove('on'); }
+async function startFromModal() {
+  const p = S.pending; if (!p || !p.scan.total) return;
+  const fmt = p.fmt, conflict = $('#mConflict').value;
+  const patch = {last_format: fmt};
+  if ($('#mRemember').checked) patch.ask_mode = fmt;
+  if (p.recursive !== S.settings.recursive) patch.recursive = p.recursive;
+  closeModal();
+  await startJobs(p.scan, fmt === 'both' ? ['pdf', 'hwpx'] : [fmt], {conflict});
+  saveSettings(patch);
+}
+async function startJobs(scan, formats, opts) {
+  try {
+    await bridge.call('add_jobs', scan.files.map(f => f.path), formats, opts);
+    S.wasActive = true;
+  } catch (e) { toast('변환을 시작하지 못했습니다: ' + esc(e.message), 'err'); }
+}
+
+/* ---------------- 끌어다 놓기 */
+let dragDepth = 0;
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+document.body.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $('#overlay').classList.add('on'); $('#drop').classList.add('over'); });
+document.body.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+document.body.addEventListener('dragleave', e => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) { $('#overlay').classList.remove('on'); $('#drop').classList.remove('over'); } });
+document.body.addEventListener('drop', e => {
+  e.preventDefault(); dragDepth = 0; $('#overlay').classList.remove('on'); $('#drop').classList.remove('over');
+  if (!hasFiles(e)) return;
+  if (S.mode === 'browser') {
+    toast('브라우저 모드에서는 끌어다 놓은 파일의 위치를 알 수 없습니다. <b>파일 선택·폴더 선택</b> 버튼을 이용해 주세요.', 'warn', 7000);
+    return;
+  }
+  // 창 모드: 실제 경로는 파이썬 쪽(onDropPaths)으로 들어온다
+  clearTimeout(S.dropWait);
+  S.dropWait = setTimeout(() => toast('끌어다 놓은 항목의 위치를 받지 못했습니다. <b>파일 선택·폴더 선택</b> 버튼을 이용해 주세요.', 'warn', 7000), 4000);
+});
+
+window.app = {
+  onDropPaths(paths, count) { clearTimeout(S.dropWait); handlePaths(paths || [], count || 0, '끌어다 놓기'); },
+};
+
+/* ---------------- 버튼 연결 */
+function bind() {
+  $('#btnFiles').onclick = async () => { const r = await bridge.call('pick_files'); if (r && r.length) handlePaths(r, r.length); };
+  $('#btnFolder').onclick = async () => { const r = await bridge.call('pick_folder'); if (r && r.length) handlePaths(r, r.length); };
+  $('#btnCancel').onclick = async () => { const n = await bridge.call('cancel'); toast(`대기 중이던 ${n}건을 중지했습니다. 지금 변환 중인 문서는 끝까지 처리합니다.`); };
+  $('#btnRetry').onclick = async () => { const n = await bridge.call('retry_failed'); if (n) { S.wasActive = true; toast(`${n}건을 다시 시도합니다.`); } };
+  $('#btnClear').onclick = () => bridge.call('clear_finished');
+  $('#btnLogs').onclick = $('#sLogs').onclick = () => bridge.call('open_logs');
+  $('#btnSettings').onclick = openDrawer; $('#dClose').onclick = closeDrawer;
+  $('#chipFmt').onclick = $('#chipSave').onclick = $('#chipConflict').onclick = openDrawer;
+
+  $('#tabs').onclick = e => {
+    const t = e.target.closest('.tab'); if (!t) return;
+    $$('#tabs .tab').forEach(x => x.classList.toggle('on', x === t)); $('#list').dataset.filter = t.dataset.f;
+  };
+  $('#list').addEventListener('click', e => {
+    const b = e.target.closest('.ib'); if (!b) return;
+    const r = S.rows.get(Number(b.closest('.row').dataset.id)); if (!r) return;
+    const it = r.it;
+    if (b.dataset.act === 'open') bridge.call('open_path', it.dst, false);
+    else bridge.call('open_path', it.status === 'done' ? it.dst : it.src, true);
+  });
+  $('#list').addEventListener('dblclick', e => {
+    const row = e.target.closest('.row'); if (!row) return;
+    const it = S.rows.get(Number(row.dataset.id))?.it; if (it && it.status === 'done') bridge.call('open_path', it.dst, false);
+  });
+
+  // 형식 선택 창
+  $('#mFmts').onclick = e => { const b = e.target.closest('.fmt'); if (!b || !S.pending) return; S.pending.fmt = b.dataset.fmt; renderModal(); $('#mStart').focus(); };
+  $('#mFmts').ondblclick = e => { if (e.target.closest('.fmt')) startFromModal(); };
+  $('#mCancel').onclick = closeModal; $('#mStart').onclick = startFromModal;
+  $('#mRec').onchange = () => { if (S.pending) { S.pending.recursive = $('#mRec').checked; rescan(); } };
+  $('#scrim').addEventListener('mousedown', e => { if (e.target.id === 'scrim') closeModal(); });
+  document.addEventListener('keydown', e => {
+    if (S.pending) {
+      if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
+      else if (['1', '2', '3'].includes(e.key) && S.pending.scan.total) { S.pending.fmt = ['pdf', 'hwpx', 'both'][+e.key - 1]; renderModal(); }
+      else if (e.key === 'Enter' && e.target.tagName !== 'SELECT') { e.preventDefault(); startFromModal(); }
+    } else if (e.key === 'Escape') closeDrawer();
+  });
+
+  // 설정
+  $('#sAsk').onclick = e => { const b = e.target.closest('button'); if (b) saveSettings({ask_mode: b.dataset.v}); };
+  $('#sConflict').onclick = e => { const b = e.target.closest('button'); if (b) saveSettings({conflict: b.dataset.v}); };
+  $$('input[name=sSave]').forEach(r => r.onchange = () => saveSettings({save_mode: r.value}));
+  $('#sSub').onchange = () => { const v = $('#sSub').value.replace(/[\\/:*?"<>|]/g, '').trim(); saveSettings({subfolder: v || '변환'}); };
+  $('#sRec').onchange = () => saveSettings({recursive: $('#sRec').checked});
+  $('#sHwpx').onchange = () => saveSettings({include_hwpx_for_pdf: $('#sHwpx').checked});
+  $('#sHide').onchange = () => { saveSettings({hide_hwp: $('#sHide').checked}); toast('한글이 다음에 새로 실행될 때부터 적용됩니다.'); };
+  $('#sBeep').onchange = () => saveSettings({beep_when_done: $('#sBeep').checked});
+  $('#secLink').onclick = () => bridge.call('open_url', 'https://forum.developer.hancom.com/search?q=%EB%B3%B4%EC%95%88%EB%AA%A8%EB%93%88');
+  $('#secPick').onclick = async () => {
+    try {
+      const p = await bridge.call('pick_security_dll'); if (!p) return;
+      const done = await bridge.call('register_security_dll', p);
+      S.env.security_dll = done; applySettingsUI();
+      toast('보안 모듈을 등록했습니다. 한글이 다음에 실행될 때부터 확인 창이 뜨지 않습니다.', 'ok', 6000);
+    } catch (e) { toast('등록하지 못했습니다: ' + esc(e.message), 'err'); }
+  };
+  $('#sQuit').onclick = async () => { await bridge.call('quit'); document.body.innerHTML = '<div style="padding:40px;font-size:15px">HWP 변환기를 종료했습니다. 이 탭을 닫아도 됩니다.</div>'; };
+}
+
+async function boot() {
+  bind();
+  await whenReady();
+  try {
+    const info = await bridge.call('init');
+    S.settings = info.settings; S.env = info.env; S.version = info.version;
+    $('#ver').textContent = 'v' + info.version;
+    $('#modeNote').textContent = S.mode === 'browser' ? '브라우저 모드' : '';
+    $('#sInfo').innerHTML = `버전 v${esc(info.version)} · 설정·기록 위치: <code>${esc(info.data_dir)}</code><br>원본 문서는 읽기만 하고 절대 수정하지 않습니다.`;
+    $('#sQuit').hidden = S.mode !== 'browser';
+    applySettingsUI(); renderBanners();
+  } catch (e) {
+    toast('앱을 시작하지 못했습니다: ' + esc(e.message), 'err', 10000); return;
+  }
+  poll();
+}
+boot();
+</script>
+</body>
+</html>

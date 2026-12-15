@@ -1,0 +1,8 @@
+# 실행 중 만들어지는 개인 파일
+settings.json
+watch_state.json
+python_path.txt
+logs/
+__pycache__/
+*.pyc
+~hwpconv_*
