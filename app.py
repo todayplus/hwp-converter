@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""HWP 변환기 v1.1.1 - 한글(HWP) 문서를 PDF·HWPX·DOCX·TXT로 일괄 변환해 원본 폴더에 저장한다.
+"""HWP 변환기 v1.2.0 - 한글(HWP) 문서를 PDF·HWPX·DOCX·TXT로 일괄 변환해 원본 폴더에 저장한다.
 
 실행 방식
   * 창 모드(기본): pywebview 창. 끌어다 놓은 파일·폴더의 실제 경로를 받아 원본 폴더에 바로 저장.
@@ -131,12 +131,13 @@ class Api:
             'default_case_regex': cv.DEFAULT_CASE_REGEX, 'sample_path': SAMPLE_PATH,
         }
 
-    def scan(self, paths, recursive=None, include_hwpx=None):
+    def scan(self, paths, recursive=None, include_hwpx=None, include_word=None):
         s = self._store.get()
         rec = s['recursive'] if recursive is None else bool(recursive)
         inc = s['include_hwpx_for_pdf'] if include_hwpx is None else bool(include_hwpx)
         exclude = cv.clean_folder_name(s['subfolder']) if s['save_mode'] == 'sub' else None
-        return cv.scan_paths(paths, recursive=rec, include_hwpx=inc, exclude_dir=exclude)
+        word = s['include_word'] if include_word is None else bool(include_word)
+        return cv.scan_paths(paths, recursive=rec, include_hwpx=inc, include_word=word, exclude_dir=exclude)
 
     def add_jobs(self, paths, formats, opts=None):
         return self._jobs.add(paths, formats, opts or {})['added']
@@ -177,8 +178,7 @@ class Api:
         formats = [f for f in cv.FORMAT_ORDER if f in (formats or [])] or ['pdf']
         baseline = 0
         if not include_existing:
-            inc = s['include_hwpx_for_pdf'] and 'pdf' in formats
-            baseline = self._watcher.baseline(path, bool(recursive), inc)
+            baseline = self._watcher.baseline(path, bool(recursive), s['include_hwpx_for_pdf'], s['include_word'])
         else:
             self._watcher.forget(path)
         folders.append({'path': path, 'formats': formats, 'recursive': bool(recursive), 'enabled': True})
@@ -294,7 +294,8 @@ class Api:
         folder_t = fd.FOLDER if fd else webview.FOLDER_DIALOG
         if kind == 'files':
             r = self._window.create_file_dialog(open_t, allow_multiple=True,
-                                                file_types=('한글 문서 (*.hwp;*.hwpx)', 'All files (*.*)'))
+                                                file_types=('한글 Word 문서 (*.hwp;*.hwpx;*.doc;*.docx)', '한글 문서 (*.hwp;*.hwpx)',
+                                                            'Word 문서 (*.doc;*.docx)', 'All files (*.*)'))
         elif kind == 'dll':
             r = self._window.create_file_dialog(open_t, allow_multiple=False,
                                                 file_types=('DLL 파일 (*.dll)', 'All files (*.*)'))
@@ -315,8 +316,8 @@ class Api:
             pass
         try:
             if kind == 'files':
-                r = filedialog.askopenfilenames(parent=root, title='변환할 한글 문서 선택',
-                                                filetypes=[('한글 문서', '*.hwp *.hwpx'), ('모든 파일', '*.*')])
+                r = filedialog.askopenfilenames(parent=root, title='변환할 문서 선택',
+                                                filetypes=[('한글·Word 문서', '*.hwp *.hwpx *.doc *.docx'), ('모든 파일', '*.*')])
                 return [os.path.normpath(p) for p in r]
             if kind == 'dll':
                 r = filedialog.askopenfilename(parent=root, title='보안 모듈 DLL 선택',

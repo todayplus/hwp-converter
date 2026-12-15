@@ -1,5 +1,14 @@
 # 변경 기록
 
+## v1.2.0 — 2026-12-15
+
+- **Word 문서(DOC·DOCX) 변환**: 끌어다 놓기·파일 선택·감시 폴더에서 Word 문서도 받음
+  - Word → PDF·DOCX(DOC만)·TXT: 이 PC에 MS Word가 있으면 Word로 만들어 원본 모양 유지, 없으면 한글로 변환
+  - Word → HWP·HWPX: 한글로 변환
+- 출력 형식 **HWP** 추가 (Word·HWPX를 한글 문서로). 같은 형식끼리(HWP→HWP 등)는 만들지 않음
+- 형식 선택 창에 ‘변환할 문서’ 종류(HWP·HWPX·Word) 켜고 끄기, 건수 미리 계산
+- 설정: Word 문서도 변환 대상, Word 문서는 MS Word로 만들기
+
 ## v1.1.1 — 2026-12-15
 
 - PDF 저장 실패 대응: 한글이 결과를 원본 폴더가 아닌 단순한 작업 폴더(%LOCALAPPDATA%\HWPConverter\work)에 먼저 쓰고,

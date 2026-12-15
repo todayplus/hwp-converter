@@ -24,15 +24,29 @@ import subprocess
 
 import pdfops
 
-APP_VERSION = '1.1.1'
+APP_VERSION = '1.2.0'
 
 FORMATS = {
     'pdf': {'label': 'PDF', 'ext': '.pdf', 'save': ['PDF']},
+    'hwp': {'label': 'HWP', 'ext': '.hwp', 'save': ['HWP']},
     'hwpx': {'label': 'HWPX', 'ext': '.hwpx', 'save': ['HWPX']},
     'docx': {'label': 'DOCX', 'ext': '.docx', 'save': ['OOXML', 'DOCX']},
     'txt': {'label': 'TXT', 'ext': '.txt', 'save': ['UNICODE', 'TEXT']},
 }
-FORMAT_ORDER = ['pdf', 'hwpx', 'docx', 'txt']
+FORMAT_ORDER = ['pdf', 'hwp', 'hwpx', 'docx', 'txt']
+
+# 넣을 수 있는 문서 종류 (확장자 → 종류)
+INPUT_KINDS = {'.hwp': 'hwp', '.hwpx': 'hwpx', '.doc': 'doc', '.docx': 'docx'}
+WORD_KINDS = ('doc', 'docx')
+
+
+def input_kind(path):
+    return INPUT_KINDS.get(os.path.splitext(path)[1].lower(), '')
+
+
+def applicable(kind, fmt):
+    """같은 형식으로의 변환(HWP→HWP, HWPX→HWPX, DOCX→DOCX)은 하지 않는다."""
+    return kind != fmt and not (kind == 'doc' and fmt == 'doc')
 
 # 관리번호(SP26-144), 해외 관리번호(25OP0627US), 출원번호(10-2024-0141750)
 DEFAULT_CASE_REGEX = (r'(?<![A-Za-z0-9])(?:[A-Z]{1,4}\d{2}-\d{2,4}|\d{2}[A-Z]{2}\d{4}[A-Z]{2,3}'
@@ -76,7 +90,9 @@ DEFAULT_SETTINGS = {
     'timeout_sec': 120,             # 0 = 끄기
     'recursive': True,
     'hide_hwp': True,
-    'include_hwpx_for_pdf': False,
+    'include_hwpx_for_pdf': False,  # HWPX 문서도 변환 대상 (이름은 v1.0과 호환)
+    'include_word': True,           # Word(DOC·DOCX) 문서도 변환 대상
+    'use_ms_word': True,            # Word 문서의 PDF·DOCX·TXT는 MS Word로 (설치되어 있으면)
     'txt_encoding': 'utf-8',        # utf-8 | cp949
     'beep_when_done': True,
 }
@@ -129,9 +145,9 @@ def clean_folder_name(name):
     return ''.join('_' if c in BAD_NAME_CHARS else c for c in (name or '')).strip().strip('.')
 
 
-def scan_paths(paths, recursive=True, include_hwpx=False, exclude_dir=None, limit=SCAN_LIMIT):
-    """끌어다 놓은 파일·폴더 목록에서 변환할 한글 문서를 찾는다."""
-    exts = {'.hwp'} | ({'.hwpx'} if include_hwpx else set())
+def scan_paths(paths, recursive=True, include_hwpx=False, include_word=False, exclude_dir=None, limit=SCAN_LIMIT):
+    """끌어다 놓은 파일·폴더 목록에서 변환할 문서(HWP·HWPX·DOC·DOCX)를 찾는다."""
+    exts = {'.hwp'} | ({'.hwpx'} if include_hwpx else set()) | ({'.doc', '.docx'} if include_word else set())
     exclude_dir = (exclude_dir or '').lower()
     seen, files, missing = set(), [], []
     ignored = 0
@@ -185,7 +201,7 @@ def scan_paths(paths, recursive=True, include_hwpx=False, exclude_dir=None, limi
         else:
             missing.append(p)
 
-    folders, out = {}, []
+    folders, out, kinds = {}, [], {}
     for f in files:
         folder = os.path.dirname(f)
         folders[folder] = folders.get(folder, 0) + 1
@@ -193,9 +209,11 @@ def scan_paths(paths, recursive=True, include_hwpx=False, exclude_dir=None, limi
             size = os.path.getsize(f)
         except OSError:
             size = 0
-        out.append({'path': f, 'name': os.path.basename(f), 'folder': folder, 'size': size})
+        k = input_kind(f)
+        kinds[k] = kinds.get(k, 0) + 1
+        out.append({'path': f, 'name': os.path.basename(f), 'folder': folder, 'size': size, 'kind': k})
     return {'files': out, 'folders': [{'folder': k, 'count': v} for k, v in folders.items()],
-            'total': len(out), 'ignored': ignored, 'dirs': n_dirs, 'missing': missing,
+            'total': len(out), 'kinds': kinds, 'ignored': ignored, 'dirs': n_dirs, 'missing': missing,
             'truncated': truncated, 'limit': limit}
 
 
@@ -425,11 +443,23 @@ class HwpComEngine:
                 pass
         return True
 
+    OPEN_FORMATS = {'hwp': ['HWP'], 'hwpx': ['HWPX'], 'doc': ['MSWORD', ''], 'docx': ['OOXML', 'MSWORD', '']}
+
     def convert(self, src, dst, fmt, txt_encoding='utf-8'):
         hwp = self.hwp
-        in_fmt = 'HWPX' if src.lower().endswith('.hwpx') else 'HWP'
-        opened = hwp.Open(src, in_fmt, 'forceopen:true;suspendpassword:true;versionwarning:false;lock:false')
+        kind = input_kind(src) or 'hwp'
+        opened, tries = False, []
+        for f in self.OPEN_FORMATS.get(kind, ['']):
+            try:
+                opened = bool(hwp.Open(src, f, 'forceopen:true;suspendpassword:true;versionwarning:false;lock:false'))
+                tries.append('Open(%s)=%s' % (f or '자동', opened))
+            except Exception as e:
+                tries.append('Open(%s) 오류 %s' % (f or '자동', _com_msg(e)))
+            if opened:
+                break
         if not opened:
+            if kind in WORD_KINDS:
+                raise EngineError('한글이 Word 문서를 열지 못했습니다 — 시도: %s' % ' / '.join(tries))
             raise EngineError('문서를 열지 못했습니다 (암호가 걸렸거나 손상된 문서일 수 있음)')
         pages = None
         try:
@@ -577,15 +607,150 @@ def _mock_pdf(path, pages, title):
             f.write(b'%PDF-1.4 mock\n')
 
 
-def make_engine(settings):
+def _pids(image):
+    if sys.platform != 'win32':
+        return set()
+    try:
+        out = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq %s' % image, '/FO', 'CSV', '/NH'],
+                             capture_output=True, text=True, creationflags=NO_WINDOW, timeout=15)
+        return {int(r[1]) for r in csv.reader(io.StringIO(out.stdout))
+                if len(r) >= 2 and r[0].strip().lower() == image.lower() and r[1].strip().isdigit()}
+    except Exception:
+        return set()
+
+
+class WordComEngine:
+    """MS Word 자동화(Word.Application)로 Word 문서를 PDF·DOCX·TXT로 저장한다. 원본은 읽기 전용으로 연다."""
+    name = 'Word'
+    WD_PDF, WD_DOCX, WD_UNICODE_TEXT, WD_STAT_PAGES = 17, 16, 7, 2
+
+    def __init__(self):
+        self.app = None
+        self.security_ok = True
+        self.pids = set()
+        self._co = False
+
+    def start(self):
+        import pythoncom
+        import win32com.client
+        pythoncom.CoInitialize()
+        self._co = True
+        before = _pids('WINWORD.EXE')
+        try:
+            self.app = win32com.client.DispatchEx('Word.Application')
+        except Exception as e:
+            raise EngineError('MS Word를 실행하지 못했습니다 (%s)' % _com_msg(e))
+        new = _pids('WINWORD.EXE') - before
+        self.pids = new if len(new) == 1 else set()
+        for attr, val in (('Visible', False), ('DisplayAlerts', 0), ('ScreenUpdating', False)):
+            try:
+                setattr(self.app, attr, val)
+            except Exception:
+                pass
+
+    def alive(self):
+        try:
+            self.app.Documents.Count
+            return True
+        except Exception:
+            return False
+
+    def kill(self):
+        if not self.pids:
+            return False
+        for pid in self.pids:
+            try:
+                subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)], capture_output=True,
+                               creationflags=NO_WINDOW, timeout=15)
+            except Exception:
+                pass
+        return True
+
+    def convert(self, src, dst, fmt, txt_encoding='utf-8'):
+        try:
+            # 암호가 걸린 문서는 암호 입력 창 대신 오류가 나도록 가짜 암호를 넘긴다
+            doc = self.app.Documents.Open(FileName=src, ConfirmConversions=False, ReadOnly=True,
+                                          AddToRecentFiles=False, PasswordDocument='~no~password~',
+                                          Visible=False, NoEncodingDialog=True)
+        except Exception as e:
+            raise EngineError('Word가 문서를 열지 못했습니다 (암호가 걸렸거나 손상된 문서일 수 있음): %s' % _com_msg(e))
+        pages = None
+        try:
+            pages = int(doc.ComputeStatistics(self.WD_STAT_PAGES))
+        except Exception:
+            pass
+        try:
+            if fmt == 'pdf':
+                doc.ExportAsFixedFormat(OutputFileName=dst, ExportFormat=self.WD_PDF, OpenAfterExport=False,
+                                        OptimizeFor=0, CreateBookmarks=1, DocStructureTags=True)
+            elif fmt == 'docx':
+                doc.SaveAs2(FileName=dst, FileFormat=self.WD_DOCX)
+            elif fmt == 'txt':
+                doc.SaveAs2(FileName=dst, FileFormat=self.WD_UNICODE_TEXT)
+            else:
+                raise EngineError('Word로는 %s 형식을 만들 수 없습니다' % FORMATS[fmt]['label'])
+        except EngineError:
+            raise
+        except Exception as e:
+            raise EngineError('Word가 %s로 저장하지 못했습니다: %s' % (FORMATS[fmt]['label'], _com_msg(e)))
+        finally:
+            try:
+                doc.Close(SaveChanges=0)
+            except Exception:
+                pass
+        if not _wait_file(dst, 20):
+            raise EngineError('Word가 %s 파일을 만들지 못했습니다' % FORMATS[fmt]['label'])
+        if fmt == 'txt':
+            _reencode_text_file(dst, txt_encoding)
+        return {'pages': pages}
+
+    def stop(self):
+        if self.app is not None:
+            try:
+                self.app.Quit(SaveChanges=0)
+            except Exception:
+                pass
+            self.app = None
+        if self._co:
+            try:
+                import pythoncom
+                pythoncom.CoUninitialize()
+            except Exception:
+                pass
+            self._co = False
+
+
+def make_engine(settings, kind='hwp'):
     if is_mock():
-        return MockEngine()
+        eng = MockEngine()
+        eng.name = '모의 Word' if kind == 'word' else '모의 한글'
+        return eng
+    if kind == 'word':
+        return WordComEngine()
     return HwpComEngine(hide=settings.get('hide_hwp', True))
+
+
+_WORD_OK = None
+
+
+def word_available():
+    """MS Word가 설치되어 있는지 (자동화 등록 여부)."""
+    global _WORD_OK
+    if is_mock():
+        return os.environ.get('HWPCONV_MOCK_NOWORD') != '1'
+    if _WORD_OK is None:
+        try:
+            import winreg
+            winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, 'Word.Application').Close()
+            _WORD_OK = True
+        except Exception:
+            _WORD_OK = False
+    return _WORD_OK
 
 
 def check_environment():
     info = {'platform': sys.platform, 'mock': is_mock(), 'pywin32': False,
-            'hwp_registered': False, 'security_dll': ''}
+            'hwp_registered': False, 'security_dll': '', 'word_registered': word_available()}
     info.update(pdfops.status())
     if is_mock():
         info.update(pywin32=True, hwp_registered=True)
@@ -670,9 +835,12 @@ class JobManager:
         self._seq = 0
         self._bseq = 0
         self._q = queue.Queue()
-        self._engine = None
+        self._engines = {}             # 'hwp' → 한글, 'word' → MS Word
+        self._cur_engine = None
+        self._word_failed = False
         self._current = None
         self.engine_state = 'idle'     # idle | starting | ready | error
+        self.engine_name = '한글'
         self.engine_msg = ''
         self.security_ok = None
         self._clean_work_dir()
@@ -716,7 +884,8 @@ class JobManager:
                     current = {'name': i['name'], 'fmt': i['fmt'], 'since': i.get('started', 0)}
             return {'epoch': self._epoch, 'rev': self._rev, 'full': full, 'items': items, 'counts': counts,
                     'total': len(self._items), 'current': current,
-                    'engine': {'state': self.engine_state, 'msg': self.engine_msg, 'security_ok': self.security_ok},
+                    'engine': {'state': self.engine_state, 'msg': self.engine_msg, 'security_ok': self.security_ok,
+                               'name': self.engine_name, 'running': sorted(self._engines)},
                     'now': time.time()}
 
     # ---- 명령
@@ -733,6 +902,8 @@ class JobManager:
             self._batches[batch['id']] = batch
             for p in paths:
                 for fmt in formats:
+                    if not applicable(input_kind(p), fmt):
+                        continue  # 같은 형식으로는 바꾸지 않는다
                     self._seq += 1
                     item = {'id': self._seq, 'kind': 'file', 'batch': batch['id'], 'src': p,
                             'name': os.path.basename(p), 'folder': os.path.dirname(p), 'fmt': fmt,
@@ -741,9 +912,6 @@ class JobManager:
                     self._items.append(item)
                     self._by_id[item['id']] = item
                     batch['items'].append(item['id'])
-                    if fmt == 'hwpx' and p.lower().endswith('.hwpx'):
-                        self._touch(item, status='skipped', msg='이미 HWPX 문서입니다')
-                        continue
                     self._touch(item)
                     self._q.put(item['id'])
                     added += 1
@@ -786,32 +954,54 @@ class JobManager:
         self.cancel()
         self._q.put(None)
 
-    # ---- 엔진
-    def _start_engine(self):
-        self.engine_state, self.engine_msg = 'starting', '한글을 실행하는 중'
+    # ---- 엔진 (한글·MS Word)
+    def _get_engine(self, kind):
+        eng = self._engines.get(kind)
+        if eng is not None:
+            return eng
+        label = 'MS Word' if kind == 'word' else '한글'
+        self.engine_state, self.engine_msg, self.engine_name = 'starting', '%s 실행 중' % label, label
         self._rev_bump()
-        eng = make_engine(self._get_settings())
-        eng.start()
-        self._engine = eng
-        self.security_ok = eng.security_ok
-        self.engine_state, self.engine_msg = 'ready', ''
-        self._rev_bump()
-
-    def _stop_engine(self):
-        if self._engine is not None:
+        eng = make_engine(self._get_settings(), kind)
+        try:
+            eng.start()
+        except Exception as e:
             try:
-                self._engine.stop()
+                eng.stop()
             except Exception:
                 pass
-            self._engine = None
-        self.engine_state, self.engine_msg = 'idle', ''
+            self.engine_state, self.engine_msg = 'error', str(e)
+            self._rev_bump()
+            raise
+        self._engines[kind] = eng
+        if kind == 'hwp':
+            self.security_ok = eng.security_ok
+        self.engine_state, self.engine_msg = 'ready', ''
+        self._rev_bump()
+        return eng
+
+    def _stop_engine(self, kind=None):
+        for k in ([kind] if kind else list(self._engines)):
+            eng = self._engines.pop(k, None)
+            if eng is not None:
+                try:
+                    eng.stop()
+                except Exception:
+                    pass
+        if not self._engines:
+            self.engine_state, self.engine_msg = 'idle', ''
         self._rev_bump()
 
+    def _wants_word(self, src, fmt):
+        s = self._get_settings()
+        return (input_kind(src) in WORD_KINDS and fmt in ('pdf', 'docx', 'txt') and s.get('use_ms_word', True)
+                and not self._word_failed and word_available())
+
     def _monitor(self):
-        """시간 제한을 넘긴 문서가 있으면 이 앱이 띄운 한글만 강제 종료한다."""
+        """시간 제한을 넘긴 문서가 있으면 이 앱이 띄운 한글(또는 Word)만 강제 종료한다."""
         while True:
             time.sleep(1.0)
-            it, eng = self._current, self._engine
+            it, eng = self._current, self._cur_engine
             if not it or it.get('_killed') or eng is None:
                 continue
             limit = int(self._get_settings().get('timeout_sec') or 0)
@@ -825,7 +1015,7 @@ class JobManager:
             try:
                 item_id = self._q.get(timeout=ENGINE_IDLE_QUIT_SEC)
             except queue.Empty:
-                if self._engine is not None:
+                if self._engines:
                     self._stop_engine()
                 continue
             if item_id is None:
@@ -834,18 +1024,6 @@ class JobManager:
             item = self._by_id.get(item_id)
             if not item or item['status'] != 'queued':
                 continue
-            if self._engine is None:
-                try:
-                    self._start_engine()
-                except Exception as e:
-                    self._engine = None
-                    self.engine_state, self.engine_msg = 'error', str(e)
-                    with self._lock:
-                        for it in self._items:
-                            if it['status'] == 'queued':
-                                self._touch(it, status='error', msg=str(e))
-                                self._log(it, '실패')
-                    continue
             try:
                 self._process(item)
             except Exception as e:
@@ -854,6 +1032,7 @@ class JobManager:
                 traceback.print_exc()
             finally:
                 self._current = None
+                self._cur_engine = None
             try:
                 self._after_item(item)
             except Exception:
@@ -888,11 +1067,30 @@ class JobManager:
         tmp = os.path.join(work, 'job%d_%s%s' % (item['id'], rnd, ext))
         tmp2 = os.path.join(work, 'job%d_%s_p%s' % (item['id'], rnd, ext))
         notes, warn, pages = [], False, None
+        ekind = 'word' if self._wants_word(src, fmt) else 'hwp'
+        try:
+            eng = self._get_engine(ekind)
+        except Exception as e:
+            if ekind == 'word':  # Word를 쓸 수 없으면 이번 실행 동안은 한글로 바꾼다
+                self._word_failed = True
+                notes.append('MS Word를 쓸 수 없어 한글로 변환')
+                ekind = 'hwp'
+                try:
+                    eng = self._get_engine('hwp')
+                except Exception as e2:
+                    self._fail(item, str(e2))
+                    return
+            else:
+                self._fail(item, str(e))
+                return
+        if ekind == 'word':
+            notes.append('MS Word로 변환')
+        self._cur_engine = eng
         attempt = 0
         while True:
             attempt += 1
             try:
-                info = self._engine.convert(src, tmp, fmt, o.get('txt_encoding', 'utf-8')) or {}
+                info = eng.convert(src, tmp, fmt, o.get('txt_encoding', 'utf-8')) or {}
                 if fmt != 'txt' and (not os.path.isfile(tmp) or os.path.getsize(tmp) == 0):
                     raise EngineError('결과 파일이 만들어지지 않았습니다')
                 pages = info.get('pages')
@@ -900,7 +1098,8 @@ class JobManager:
                     pdf_pages = pdfops.page_count(tmp)
                     if o.get('verify_pages') and pages and pdf_pages is not None and pdf_pages != pages:
                         warn = True
-                        notes.append('쪽수 다름: 한글 %d쪽 / PDF %d쪽' % (pages, pdf_pages))
+                        notes.append('쪽수 다름: %s %d쪽 / PDF %d쪽'
+                                     % ('Word' if ekind == 'word' else '한글', pages, pdf_pages))
                     pages = pdf_pages or pages
                     if o.get('wm') or o.get('protect'):
                         wm = None
@@ -924,8 +1123,9 @@ class JobManager:
                 _silent_remove(tmp2)
                 killed = item.get('_killed')
                 if killed:
-                    self._stop_engine()
-                    self._fail(item, '%d초 넘게 응답이 없어 건너뜀 (한글을 다시 시작함)' % killed,
+                    self._stop_engine(ekind)
+                    self._fail(item, '%d초 넘게 응답이 없어 건너뜀 (%s을 다시 시작함)'
+                               % (killed, 'Word' if ekind == 'word' else '한글'),
                                secs=round(time.time() - t0, 1))
                     # 같은 문서의 다른 형식도 멈출 가능성이 높으므로 함께 건너뛴다
                     with self._lock:
@@ -934,10 +1134,10 @@ class JobManager:
                                     and other.get('batch') == item.get('batch')):
                                 self._fail(other, '같은 문서가 앞 형식에서 응답이 없어 건너뜀')
                     return
-                if attempt == 1 and self._engine is not None and not self._engine.alive():
-                    try:  # 한글이 비정상 종료됐으면 다시 띄워 한 번 더 시도
-                        self._stop_engine()
-                        self._start_engine()
+                if attempt == 1 and not eng.alive():
+                    try:  # 한글(Word)이 비정상 종료됐으면 다시 띄워 한 번 더 시도
+                        self._stop_engine(ekind)
+                        eng = self._cur_engine = self._get_engine(ekind)
                         continue
                     except Exception as e2:
                         e = e2

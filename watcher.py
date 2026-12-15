@@ -36,9 +36,10 @@ class FolderWatcher:
     def poke(self):
         self._wake.set()
 
-    def baseline(self, folder, recursive, include_hwpx=False):
+    def baseline(self, folder, recursive, include_hwpx=False, include_word=False):
         """지금 있는 문서는 이미 처리한 것으로 표시한다 (새 문서만 변환)."""
-        res = cv.scan_paths([folder], recursive=recursive, include_hwpx=include_hwpx, limit=50000)
+        res = cv.scan_paths([folder], recursive=recursive, include_hwpx=include_hwpx,
+                            include_word=include_word, limit=50000)
         with self._lock:
             for f in res['files']:
                 try:
@@ -92,9 +93,11 @@ class FolderWatcher:
         if not os.path.isdir(folder):
             raise OSError('폴더를 찾을 수 없습니다')
         formats = [f for f in (w.get('formats') or ['pdf']) if f in cv.FORMATS] or ['pdf']
-        include_hwpx = bool(s.get('include_hwpx_for_pdf')) and 'pdf' in formats
+        include_hwpx = bool(s.get('include_hwpx_for_pdf'))
+        include_word = bool(s.get('include_word'))
         exclude = cv.clean_folder_name(s.get('subfolder')) if s.get('save_mode') == 'sub' else None
         res = cv.scan_paths([folder], recursive=bool(w.get('recursive')), include_hwpx=include_hwpx,
+                            include_word=include_word,
                             exclude_dir=exclude, limit=20000)
         now = time.time()
         new, changed = [], []

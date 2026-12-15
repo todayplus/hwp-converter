@@ -113,6 +113,13 @@ button.chip:hover{border-color:var(--pri);color:var(--pri)}
 .badge.hwpx{color:var(--hwpx);background:var(--pri-soft)}
 .badge.docx{color:var(--docx);background:var(--docx-soft)}
 .badge.txt{color:var(--txt);background:var(--skip-soft)}
+.badge.hwp{color:#0B7A75;background:#E3F5F3}
+.types{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+.tchip{display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--line);border-radius:10px;padding:6px 11px;font-size:13px;color:var(--ink2);cursor:pointer;background:#fff}
+.tchip.on{border-color:var(--pri);background:#F7F9FF;color:var(--ink)}
+.tchip input{accent-color:var(--pri);width:15px;height:15px}
+.tchip b{font-weight:700}
+.fmts{grid-template-columns:repeat(5,1fr)!important}
 .badge.merge{color:var(--merge);background:var(--merge-soft)}
 .row .msg{font-size:12.5px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .secs{font-size:12px;color:var(--ink3);text-align:right}
@@ -242,7 +249,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
     </div>
     <div class="brand">
       <h1>HWP 변환기</h1>
-      <p>한글 문서를 PDF·HWPX·DOCX·TXT로 바꿔 원본 폴더에 바로 저장</p>
+      <p>한글·Word 문서를 PDF·HWP·HWPX·DOCX·TXT로 바꿔 원본 폴더에 바로 저장</p>
     </div>
     <div class="sp"></div>
     <button id="watchPill" class="pill" title="감시 폴더 설정" hidden><i></i><span></span></button>
@@ -261,7 +268,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/></svg>
       </div>
       <div style="min-width:0">
-        <h2>HWP 파일이나 폴더를 여기에 끌어다 놓으세요</h2>
+        <h2>HWP·Word 파일이나 폴더를 여기에 끌어다 놓으세요</h2>
         <p id="dropHint"></p>
         <div class="meta">
           <button class="chip" data-goto="secFmt" id="chipFmt"></button>
@@ -309,11 +316,11 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
         <button class="tab" data-f="skipped">건너뜀·중지<em id="tSkip">0</em></button>
       </div>
       <div class="list" id="list" data-filter="all">
-        <div class="empty" id="empty"><b>아직 변환한 문서가 없습니다</b>위쪽 영역에 HWP 파일이나 폴더를 끌어다 놓으면 여기에 진행 상황이 표시됩니다.</div>
+        <div class="empty" id="empty"><b>아직 변환한 문서가 없습니다</b>위쪽 영역에 HWP·Word 파일이나 폴더를 끌어다 놓으면 여기에 진행 상황이 표시됩니다.</div>
       </div>
     </section>
   </main>
-  <div class="foot"><span id="ver">v1.1.1</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
+  <div class="foot"><span id="ver">v1.2.0</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
 </div>
 
 <div class="overlay" id="overlay"><div>여기에 놓으면 변환 목록에 추가합니다</div></div>
@@ -326,6 +333,8 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
     <div class="flist" id="mFolders"></div>
     <div class="warnline" id="mWarn" hidden></div>
     <div id="mBody">
+      <div class="sect">변환할 문서</div>
+      <div class="types" id="mTypes"></div>
       <div class="sect">변환 형식 (여러 개 고를 수 있음)</div>
       <div class="fmts" id="mFmts"></div>
       <div class="box" id="mPdfBox">
@@ -343,7 +352,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
       <div class="namepv">저장 이름 예: <b id="mNamePv"></b> <a class="lnk" data-goto="secName">이름 규칙 바꾸기</a></div>
     </div>
     <div class="mfoot">
-      <span class="hint" id="mHint">1~4로 형식 켜고 끄기 · Enter로 시작</span>
+      <span class="hint" id="mHint">1~5로 형식 켜고 끄기 · Enter로 시작</span>
       <div class="sp"></div>
       <button class="btn" id="mCancel">취소</button>
       <button class="btn pri" id="mStart">변환 시작</button>
@@ -448,7 +457,10 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
       </div>
       <p class="d" style="margin:0 0 6px">한 문서가 이 시간보다 오래 걸리면 이 앱이 띄운 한글만 강제로 닫고 다음 문서로 넘어갑니다. 사용 중인 다른 한글 창은 건드리지 않습니다.</p>
       <label class="radio"><input type="checkbox" id="sRec"> 폴더를 넣으면 하위 폴더까지 찾기</label>
-      <label class="radio"><input type="checkbox" id="sHwpx"> HWPX 파일도 PDF·DOCX·TXT 변환 대상에 넣기</label>
+      <label class="radio"><input type="checkbox" id="sHwpx"> HWPX 파일도 변환 대상에 넣기</label>
+      <label class="radio"><input type="checkbox" id="sWord"> Word(DOC·DOCX) 문서도 변환 대상에 넣기</label>
+      <label class="radio"><input type="checkbox" id="sMsWord"> Word 문서의 PDF·DOCX·TXT는 MS Word로 만들기 <span class="muted" id="sWordState"></span></label>
+      <p class="d" style="margin:0 0 6px 24px">MS Word로 만들면 Word에서 보던 모양 그대로 PDF가 됩니다. Word 문서를 HWP·HWPX로 바꿀 때는 항상 한글을 씁니다. 형식 선택 창에서는 문서 종류를 그때그때 켜고 끌 수 있습니다.</p>
       <label class="radio"><input type="checkbox" id="sHide"> 변환하는 동안 한글 창 숨기기</label>
       <label class="radio"><input type="checkbox" id="sBeep"> 모두 끝나면 알림음</label>
       <div class="radio">TXT 글자 인코딩 <select class="txt" id="sTxtEnc"><option value="utf-8">UTF-8 (권장)</option><option value="cp949">ANSI (CP949, 옛 프로그램용)</option></select></div>
@@ -480,10 +492,11 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const base = p => String(p || '').split(/[\\/]/).pop();
 const debounce = (fn, ms = 400) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 
-const FORMAT_ORDER = ['pdf', 'hwpx', 'docx', 'txt'];
-const FMT = {pdf: 'PDF', hwpx: 'HWPX', docx: 'DOCX', txt: 'TXT', merge: '합본'};
+const FORMAT_ORDER = ['pdf', 'hwp', 'hwpx', 'docx', 'txt'];
+const FMT = {pdf: 'PDF', hwp: 'HWP', hwpx: 'HWPX', docx: 'DOCX', txt: 'TXT', merge: '합본'};
 const FMT_INFO = {
   pdf: ['PDF', '보기·제출용. 어디서나 같은 모양', 'color:var(--pdf);background:var(--err-soft)'],
+  hwp: ['HWP', '한글 기본 형식. Word·HWPX를 한글 문서로', 'color:#0B7A75;background:#E3F5F3'],
   hwpx: ['HWPX', '한글 개방형 표준. 계속 편집할 문서', 'color:var(--hwpx);background:var(--pri-soft)'],
   docx: ['DOCX', '워드 문서. 해외 대리인 송부용', 'color:var(--docx);background:var(--docx-soft)'],
   txt: ['TXT', '글자만. 검색·AI 입력용', 'color:var(--txt);background:var(--skip-soft)'],
@@ -491,6 +504,17 @@ const FMT_INFO = {
 const ST_LABEL = {queued: '대기', running: '변환 중', done: '완료', skipped: '건너뜀', error: '실패', canceled: '중지됨'};
 const CONFLICT_LABEL = {skip: '건너뛰기', rename: '새 이름으로 저장', overwrite: '덮어쓰기'};
 const fmtList = arr => FORMAT_ORDER.filter(f => (arr || []).includes(f)).map(f => FMT[f]).join(' + ');
+// 문서 종류: hwp / hwpx / word(doc·docx). 같은 형식끼리(HWP→HWP, HWPX→HWPX, DOCX→DOCX)는 바꾸지 않는다
+const KIND_GROUP = {hwp: 'hwp', hwpx: 'hwpx', doc: 'word', docx: 'word'};
+const GROUP_LABEL = {hwp: 'HWP', hwpx: 'HWPX', word: 'Word (DOC·DOCX)'};
+const applicableFmt = (kind, fmt) => kind !== fmt;
+const countJobs = (files, fmts) => files.reduce((n, f) => n + fmts.filter(x => applicableFmt(f.kind, x)).length, 0);
+function defaultTypes(scan) {
+  const s = S.settings, present = Object.keys(scan.kinds || {}).map(k => KIND_GROUP[k]).filter(Boolean);
+  const only = new Set(present).size === 1;
+  return {hwp: true, hwpx: only || s.include_hwpx_for_pdf, word: only || s.include_word};
+}
+const pickFiles = (scan, types) => scan.files.filter(f => types[KIND_GROUP[f.kind]]);
 
 const S = {
   mode: BOOT ? 'browser' : 'window', settings: null, env: null, version: '', defaultCase: '', sample: '',
@@ -623,6 +647,8 @@ function applySettingsUI() {
 
   $('#sTimeout').value = String(s.timeout_sec);
   $('#sRec').checked = s.recursive; $('#sHwpx').checked = s.include_hwpx_for_pdf;
+  $('#sWord').checked = s.include_word; $('#sMsWord').checked = s.use_ms_word;
+  $('#sWordState').textContent = (S.env || {}).word_registered ? '(이 PC에 MS Word 있음)' : '(이 PC에 MS Word가 없어 한글로 변환)';
   $('#sHide').checked = s.hide_hwp; $('#sBeep').checked = s.beep_when_done; $('#sTxtEnc').value = s.txt_encoding;
   const dll = (S.env || {}).security_dll;
   $('#secState').innerHTML = dll ? `<b>등록됨</b> · ${esc(dll)}` : '<b>등록 안 됨</b>';
@@ -635,7 +661,8 @@ async function saveSettings(patch) {
 const refreshPreviews = debounce(async () => {
   const s = S.settings; if (!s) return;
   try {
-    const samples = (S.pending && S.pending.scan.files.length) ? S.pending.scan.files.slice(0, 2).map(f => f.path) : null;
+    const pf = S.pending ? pickFiles(S.pending.scan, S.pending.types) : [];
+    const samples = pf.length ? pf.slice(0, 2).map(f => f.path) : null;
     const pv = await bridge.call('preview_name', s.name_pattern, s.date_format, s.case_regex, samples, '.pdf');
     $('#sNamePv').innerHTML = pv.map(p => `${esc(p.src)} → <b>${esc(p.out)}</b>` + (p.case ? ` <span class="muted">(사건번호 ${esc(p.case)})</span>` : '')).join('<br>') +
       (/\{(이름|name)\}/.test(s.name_pattern) ? '' : '<br><span style="color:var(--warn)">‘원래 이름’이 빠져 있어 같은 폴더의 문서가 모두 같은 이름이 됩니다 — (1), (2)가 붙습니다.</span>');
@@ -765,9 +792,11 @@ function applyState(st) {
   else now.textContent = '';
 
   const pill = $('#engine'); const env = S.env || {};
-  const map = {idle: ['', '한글 대기'], starting: ['starting', '한글 실행 중'], ready: ['ready', '한글 연결됨'], error: ['error', '한글 오류']};
+  const running = (st.engine.running || []).map(k => k === 'word' ? 'Word' : '한글').join('·');
+  const who = st.engine.state === 'ready' && running ? running : (st.engine.name === 'MS Word' ? 'Word' : '한글');
+  const map = {idle: ['', '한글 대기'], starting: ['starting', `${who} 실행 중`], ready: ['ready', `${who} 연결됨`], error: ['error', `${who} 오류`]};
   let [cls, label] = map[st.engine.state] || map.idle;
-  if (env.mock) { cls = 'mock'; label = '모의 엔진 · ' + label.replace('한글 ', ''); }
+  if (env.mock) { cls = 'mock'; label = '모의 엔진 · ' + label; }
   pill.className = 'pill ' + cls; pill.querySelector('span').textContent = label; pill.title = st.engine.msg || '';
   if (st.engine.state === 'ready' && st.engine.security_ok === false && !env.security_dll) securityBanner();
   if (st.engine.state === 'error' && st.engine.msg && S.lastEngineErr !== st.engine.msg) { S.lastEngineErr = st.engine.msg; toast(esc(st.engine.msg), 'err', 8000); }
@@ -798,19 +827,20 @@ async function handlePaths(paths, droppedCount) {
   }
   if (droppedCount > paths.length) toast(`${droppedCount - paths.length}개 항목은 위치를 확인하지 못해 제외했습니다.`, 'warn', 6000);
   let scan;
-  try { scan = await bridge.call('scan', paths, null, null); }
+  try { scan = await bridge.call('scan', paths, null, true, true); }
   catch (e) { toast('파일을 찾는 중 오류: ' + esc(e.message), 'err'); return; }
   const s = S.settings;
-  if (s.ask_mode === 'ask' || !scan.total) openModal(paths, scan);
-  else {
-    await startJobs(scan, s.fixed_formats, {conflict: s.conflict});
-    toast(`${scan.total}개 문서를 ${fmtList(s.fixed_formats)}로 변환합니다 <span style="opacity:.7">(형식 설정: 설정 → 변환 형식)</span>`, '', 4500);
-  }
+  if (s.ask_mode === 'ask' || !scan.total) { openModal(paths, scan); return; }
+  const files = pickFiles(scan, defaultTypes(scan)), n = countJobs(files, s.fixed_formats);
+  if (!n) { toast(`바로 변환할 형식(${fmtList(s.fixed_formats)})으로 만들 결과가 없습니다. 같은 형식끼리는 바꾸지 않습니다.`, 'warn', 6000); return; }
+  await startJobs(files, s.fixed_formats, {conflict: s.conflict});
+  toast(`${files.length}개 문서를 ${fmtList(s.fixed_formats)}로 변환합니다 (${n}건) <span style="opacity:.7">(형식 설정: 설정 → 변환 형식)</span>`, '', 4500);
 }
 
 function openModal(paths, scan) {
   const s = S.settings;
-  S.pending = {paths, scan, fmts: (s.last_formats && s.last_formats.length ? s.last_formats : ['pdf']).slice(), recursive: s.recursive};
+  S.pending = {paths, scan, fmts: (s.last_formats && s.last_formats.length ? s.last_formats : ['pdf']).filter(f => FORMAT_ORDER.includes(f)), recursive: s.recursive, types: defaultTypes(scan)};
+  if (!S.pending.fmts.length) S.pending.fmts = ['pdf'];
   $('#mConflict').value = s.conflict;
   $('#mRemember').checked = false;
   $('#mRec').checked = S.pending.recursive;
@@ -826,17 +856,23 @@ function openModal(paths, scan) {
   setTimeout(() => $('#mStart').focus(), 30);
 }
 function renderModal() {
-  const {scan, fmts} = S.pending; const has = scan.total > 0;
-  $('#mTitle').textContent = has ? `한글 문서 ${scan.total}개를 찾았습니다` : '변환할 한글 문서가 없습니다';
+  const p = S.pending, {scan, fmts} = p; const has = scan.total > 0;
+  const files = pickFiles(scan, p.types);
+  const folders = {}; files.forEach(f => { folders[f.folder] = (folders[f.folder] || 0) + 1; });
+  const flist = Object.entries(folders);
+  $('#mTitle').textContent = has ? `문서 ${scan.total}개를 찾았습니다` : '변환할 문서가 없습니다';
   const where = S.settings.save_mode === 'sub' ? `각 폴더 안의 ‘${S.settings.subfolder || '변환'}’ 폴더` : '각 문서와 같은 폴더';
-  $('#mLead').textContent = has ? `폴더 ${scan.folders.length}곳 · 결과는 ${where}에 저장됩니다.`
-    : (scan.ignored ? `HWP가 아닌 파일 ${scan.ignored}개는 건너뛰었습니다.` : '넣은 폴더에서 HWP 파일을 찾지 못했습니다.');
-  $('#mFolders').innerHTML = scan.folders.map(f => `<div><span class="p" title="${esc(f.folder)}"><bdi>${esc(f.folder)}</bdi></span><span class="c">${f.count}개</span></div>`).join('');
-  $('#mFolders').style.display = scan.folders.length ? '' : 'none';
+  $('#mLead').textContent = has ? `선택한 문서 ${files.length}개 · 폴더 ${flist.length}곳 · 결과는 ${where}에 저장됩니다.`
+    : (scan.ignored ? `HWP·Word가 아닌 파일 ${scan.ignored}개는 건너뛰었습니다.` : '넣은 폴더에서 HWP·Word 파일을 찾지 못했습니다.');
+  $('#mFolders').innerHTML = flist.map(([f, c]) => `<div><span class="p" title="${esc(f)}"><bdi>${esc(f)}</bdi></span><span class="c">${c}개</span></div>`).join('');
+  $('#mFolders').style.display = flist.length ? '' : 'none';
+  const groups = {}; Object.entries(scan.kinds || {}).forEach(([k, c]) => { const g = KIND_GROUP[k]; if (g) groups[g] = (groups[g] || 0) + c; });
+  $('#mTypes').innerHTML = ['hwp', 'hwpx', 'word'].filter(g => groups[g]).map(g =>
+    `<label class="tchip ${p.types[g] ? 'on' : ''}"><input type="checkbox" data-g="${g}" ${p.types[g] ? 'checked' : ''}> ${GROUP_LABEL[g]} <b>${groups[g]}개</b></label>`).join('');
   const warns = [];
   if (scan.truncated) warns.push(`문서가 너무 많아 처음 ${scan.limit}개까지만 담았습니다.`);
   if (scan.missing && scan.missing.length) warns.push(`찾을 수 없는 경로 ${scan.missing.length}개: ${esc(scan.missing.slice(0, 2).map(base).join(', '))}${scan.missing.length > 2 ? ' 등' : ''}`);
-  if (has && scan.ignored) warns.push(`HWP가 아닌 파일 ${scan.ignored}개는 제외했습니다.`);
+  if (has && scan.ignored) warns.push(`HWP·Word가 아닌 파일 ${scan.ignored}개는 제외했습니다.`);
   $('#mWarn').innerHTML = warns.join('<br>'); $('#mWarn').hidden = !warns.length;
   $('#mRecWrap').style.display = scan.dirs ? '' : 'none';
   $('#mBody').style.display = has ? '' : 'none';
@@ -846,24 +882,29 @@ function renderModal() {
   }).join('');
   const hasPdf = fmts.includes('pdf');
   $('#mPdfBox').classList.toggle('dim', !hasPdf);
-  const multi = scan.folders.some(f => f.count >= 2);
+  const multi = flist.some(([, c]) => c >= 2);
   $('#mMerge').disabled = !multi;
   $('#mMergeHint').style.opacity = multi ? 1 : .6;
   if (!multi) $('#mMergeHint').textContent = '(한 폴더에 문서가 2개 이상일 때)';
+  const n = countJobs(files, fmts);
   $('#mStart').style.display = has ? '' : 'none';
-  $('#mStart').textContent = `변환 시작 · ${scan.total * fmts.length}건`;
+  $('#mStart').textContent = `변환 시작 · ${n}건`;
+  $('#mStart').disabled = !n;
   $('#mHint').style.visibility = has ? '' : 'hidden';
+  $('#mHint').textContent = n ? '1~5로 형식 켜고 끄기 · Enter로 시작' : (files.length ? '고른 형식으로 만들 결과가 없습니다 (같은 형식끼리는 바꾸지 않음)' : '변환할 문서 종류를 하나 이상 켜세요');
   $('#mCancel').textContent = has ? '취소' : '닫기';
 }
 async function rescan() {
   const p = S.pending; if (!p) return;
-  try { p.scan = await bridge.call('scan', p.paths, p.recursive, null); renderModal(); refreshPreviews(); }
+  try { p.scan = await bridge.call('scan', p.paths, p.recursive, true, true); renderModal(); refreshPreviews(); }
   catch (e) { toast('파일을 찾는 중 오류: ' + esc(e.message), 'err'); }
 }
 function closeModal() { S.pending = null; $('#scrim').classList.remove('on'); }
 async function startFromModal() {
   const p = S.pending; if (!p || !p.scan.total) return;
+  const files = pickFiles(p.scan, p.types);
   const fmts = p.fmts.slice(), hasPdf = fmts.includes('pdf');
+  if (!countJobs(files, fmts)) return;
   const opts = {
     conflict: $('#mConflict').value,
     merge: hasPdf && $('#mMerge').checked && !$('#mMerge').disabled,
@@ -872,12 +913,17 @@ async function startFromModal() {
   const patch = {last_formats: fmts};
   if ($('#mRemember').checked) { patch.ask_mode = 'fixed'; patch.fixed_formats = fmts; }
   if (p.recursive !== S.settings.recursive) patch.recursive = p.recursive;
+  const groups = new Set(p.scan.files.map(f => KIND_GROUP[f.kind]));
+  if (groups.size > 1) {  // 여러 종류가 섞였을 때 고른 것을 다음 기본값으로
+    if (groups.has('hwpx') && p.types.hwpx !== S.settings.include_hwpx_for_pdf) patch.include_hwpx_for_pdf = p.types.hwpx;
+    if (groups.has('word') && p.types.word !== S.settings.include_word) patch.include_word = p.types.word;
+  }
   closeModal();
-  await startJobs(p.scan, fmts, opts);
+  await startJobs(files, fmts, opts);
   saveSettings(patch);
 }
-async function startJobs(scan, formats, opts) {
-  try { await bridge.call('add_jobs', scan.files.map(f => f.path), formats, opts); S.wasActive = true; }
+async function startJobs(files, formats, opts) {
+  try { await bridge.call('add_jobs', files.map(f => f.path), formats, opts); S.wasActive = true; }
   catch (e) { toast('변환을 시작하지 못했습니다: ' + esc(e.message), 'err'); }
 }
 
@@ -926,12 +972,13 @@ function bind() {
   // 형식 선택 창
   $('#mFmts').onclick = e => { const b = e.target.closest('.fmt'); if (!b || !S.pending) return; S.pending.fmts = toggleFmt(S.pending.fmts, b.dataset.fmt); renderModal(); refreshPreviews(); };
   $('#mCancel').onclick = closeModal; $('#mStart').onclick = startFromModal;
+  $('#mTypes').onchange = e => { const g = e.target.dataset.g; if (!g || !S.pending) return; S.pending.types[g] = e.target.checked; renderModal(); refreshPreviews(); };
   $('#mRec').onchange = () => { if (S.pending) { S.pending.recursive = $('#mRec').checked; rescan(); } };
   $('#scrim').addEventListener('mousedown', e => { if (e.target.id === 'scrim') closeModal(); });
   document.addEventListener('keydown', e => {
     if (S.pending) {
       if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
-      else if (['1', '2', '3', '4'].includes(e.key) && S.pending.scan.total && e.target.tagName !== 'INPUT') { S.pending.fmts = toggleFmt(S.pending.fmts, FORMAT_ORDER[+e.key - 1]); renderModal(); refreshPreviews(); }
+      else if (['1', '2', '3', '4', '5'].includes(e.key) && S.pending.scan.total && e.target.tagName !== 'INPUT') { S.pending.fmts = toggleFmt(S.pending.fmts, FORMAT_ORDER[+e.key - 1]); renderModal(); refreshPreviews(); }
       else if (e.key === 'Enter' && !['SELECT', 'INPUT'].includes(e.target.tagName) || (e.key === 'Enter' && e.target.type === 'checkbox')) { e.preventDefault(); startFromModal(); }
     } else if (e.key === 'Escape') closeDrawer();
   });
@@ -1021,6 +1068,8 @@ function bind() {
   $('#sTimeout').onchange = () => saveSettings({timeout_sec: Number($('#sTimeout').value)});
   $('#sRec').onchange = () => saveSettings({recursive: $('#sRec').checked});
   $('#sHwpx').onchange = () => saveSettings({include_hwpx_for_pdf: $('#sHwpx').checked});
+  $('#sWord').onchange = () => saveSettings({include_word: $('#sWord').checked});
+  $('#sMsWord').onchange = () => saveSettings({use_ms_word: $('#sMsWord').checked});
   $('#sHide').onchange = () => { saveSettings({hide_hwp: $('#sHide').checked}); toast('한글이 다음에 새로 실행될 때부터 적용됩니다.'); };
   $('#sBeep').onchange = () => saveSettings({beep_when_done: $('#sBeep').checked});
   $('#sTxtEnc').onchange = () => saveSettings({txt_encoding: $('#sTxtEnc').value});

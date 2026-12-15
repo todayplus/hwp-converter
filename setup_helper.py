@@ -24,7 +24,7 @@ def need(module):
 
 def main():
     print('=' * 56)
-    print('  HWP 변환기 v1.1.1 설치')
+    print('  HWP 변환기 v1.2.0 설치')
     print('  파이썬:', sys.executable, '(%d.%d)' % sys.version_info[:2])
     print('=' * 56)
     if sys.version_info < (3, 8):
