@@ -249,7 +249,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
     </div>
     <div class="brand">
       <h1>HWP&amp;DOC 변환기</h1>
-      <p>한글·Word 문서를 PDF·HWP·HWPX·DOCX·TXT로 바꿔 원본 폴더에 바로 저장</p>
+      <p>HWP·HWPX(한글)와 DOC·DOCX(Word) 문서를 PDF·HWP·HWPX·DOCX·TXT로 바꿔 원본 폴더에 바로 저장</p>
     </div>
     <div class="sp"></div>
     <button id="watchPill" class="pill" title="감시 폴더 설정" hidden><i></i><span></span></button>
@@ -268,7 +268,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/></svg>
       </div>
       <div style="min-width:0">
-        <h2>HWP·Word 파일이나 폴더를 여기에 끌어다 놓으세요</h2>
+        <h2>HWP·DOC 파일이나 폴더를 여기에 끌어다 놓으세요</h2>
         <p id="dropHint"></p>
         <div class="meta">
           <button class="chip" data-goto="secFmt" id="chipFmt"></button>
@@ -316,14 +316,14 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
         <button class="tab" data-f="skipped">건너뜀·중지<em id="tSkip">0</em></button>
       </div>
       <div class="list" id="list" data-filter="all">
-        <div class="empty" id="empty"><b>아직 변환한 문서가 없습니다</b>위쪽 영역에 HWP·Word 파일이나 폴더를 끌어다 놓으면 여기에 진행 상황이 표시됩니다.</div>
+        <div class="empty" id="empty"><b>아직 변환한 문서가 없습니다</b>위쪽 영역에 HWP·DOC 파일이나 폴더를 끌어다 놓으면 여기에 진행 상황이 표시됩니다.</div>
       </div>
     </section>
   </main>
-  <div class="foot"><span id="ver">v1.2.1</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
+  <div class="foot"><span id="ver">v1.2.2</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
 </div>
 
-<div class="overlay" id="overlay"><div>여기에 놓으면 변환 목록에 추가합니다</div></div>
+<div class="overlay" id="overlay"><div>여기에 놓으면 HWP·DOC 문서를 변환 목록에 추가합니다</div></div>
 
 <!-- 형식 선택 창 -->
 <div class="scrim" id="scrim">
@@ -616,7 +616,7 @@ function applySettingsUI() {
   $('#chipName').classList.toggle('on', s.name_pattern !== '{이름}');
   $('#chipPdf').textContent = 'PDF 옵션: ' + pdfSummary(s);
   $('#chipPdf').classList.toggle('on', pdfSummary(s) !== '기본');
-  $('#dropHint').textContent = (s.recursive ? '폴더를 넣으면 하위 폴더까지 찾습니다. ' : '폴더를 넣으면 그 폴더의 문서만 찾습니다. ') + '여러 폴더의 파일을 한꺼번에 넣어도 각 문서가 있던 폴더에 저장됩니다.';
+  $('#dropHint').textContent = (s.recursive ? '폴더를 넣으면 하위 폴더까지 찾습니다. ' : '폴더를 넣으면 그 폴더의 문서만 찾습니다. ') + '여러 폴더의 HWP·DOC 문서를 한꺼번에 넣어도 각자 있던 폴더에 저장됩니다.';
 
   $$('#sAsk button').forEach(b => b.classList.toggle('on', b.dataset.v === s.ask_mode));
   $('#sFixed').innerHTML = ftogHTML(s.fixed_formats);
@@ -863,7 +863,7 @@ function renderModal() {
   $('#mTitle').textContent = has ? `문서 ${scan.total}개를 찾았습니다` : '변환할 문서가 없습니다';
   const where = S.settings.save_mode === 'sub' ? `각 폴더 안의 ‘${S.settings.subfolder || '변환'}’ 폴더` : '각 문서와 같은 폴더';
   $('#mLead').textContent = has ? `선택한 문서 ${files.length}개 · 폴더 ${flist.length}곳 · 결과는 ${where}에 저장됩니다.`
-    : (scan.ignored ? `HWP·Word가 아닌 파일 ${scan.ignored}개는 건너뛰었습니다.` : '넣은 폴더에서 HWP·Word 파일을 찾지 못했습니다.');
+    : (scan.ignored ? `HWP·DOC가 아닌 파일 ${scan.ignored}개는 건너뛰었습니다.` : '넣은 폴더에서 HWP·DOC 파일을 찾지 못했습니다.');
   $('#mFolders').innerHTML = flist.map(([f, c]) => `<div><span class="p" title="${esc(f)}"><bdi>${esc(f)}</bdi></span><span class="c">${c}개</span></div>`).join('');
   $('#mFolders').style.display = flist.length ? '' : 'none';
   const groups = {}; Object.entries(scan.kinds || {}).forEach(([k, c]) => { const g = KIND_GROUP[k]; if (g) groups[g] = (groups[g] || 0) + c; });
@@ -872,7 +872,7 @@ function renderModal() {
   const warns = [];
   if (scan.truncated) warns.push(`문서가 너무 많아 처음 ${scan.limit}개까지만 담았습니다.`);
   if (scan.missing && scan.missing.length) warns.push(`찾을 수 없는 경로 ${scan.missing.length}개: ${esc(scan.missing.slice(0, 2).map(base).join(', '))}${scan.missing.length > 2 ? ' 등' : ''}`);
-  if (has && scan.ignored) warns.push(`HWP·Word가 아닌 파일 ${scan.ignored}개는 제외했습니다.`);
+  if (has && scan.ignored) warns.push(`HWP·DOC가 아닌 파일 ${scan.ignored}개는 제외했습니다.`);
   $('#mWarn').innerHTML = warns.join('<br>'); $('#mWarn').hidden = !warns.length;
   $('#mRecWrap').style.display = scan.dirs ? '' : 'none';
   $('#mBody').style.display = has ? '' : 'none';

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""HWP&DOC 변환기 v1.2.1 - 한글·Word 문서를 PDF·HWP·HWPX·DOCX·TXT로 일괄 변환해 원본 폴더에 저장한다.
+"""HWP&DOC 변환기 v1.2.2 - HWP·DOC(한글·Word) 문서를 PDF·HWP·HWPX·DOCX·TXT로 일괄 변환해 원본 폴더에 저장한다.
 
 실행 방식
   * 창 모드(기본): pywebview 창. 끌어다 놓은 파일·폴더의 실제 경로를 받아 원본 폴더에 바로 저장.
@@ -307,7 +307,7 @@ class Api:
         folder_t = fd.FOLDER if fd else webview.FOLDER_DIALOG
         if kind == 'files':
             r = self._window.create_file_dialog(open_t, allow_multiple=True,
-                                                file_types=('한글 Word 문서 (*.hwp;*.hwpx;*.doc;*.docx)', '한글 문서 (*.hwp;*.hwpx)',
+                                                file_types=('HWP DOC 문서 (*.hwp;*.hwpx;*.doc;*.docx)', '한글 문서 (*.hwp;*.hwpx)',
                                                             'Word 문서 (*.doc;*.docx)', 'All files (*.*)'))
         elif kind == 'dll':
             r = self._window.create_file_dialog(open_t, allow_multiple=False,
@@ -330,7 +330,7 @@ class Api:
         try:
             if kind == 'files':
                 r = filedialog.askopenfilenames(parent=root, title='변환할 문서 선택',
-                                                filetypes=[('한글·Word 문서', '*.hwp *.hwpx *.doc *.docx'), ('모든 파일', '*.*')])
+                                                filetypes=[('HWP·DOC 문서', '*.hwp *.hwpx *.doc *.docx'), ('모든 파일', '*.*')])
                 return [os.path.normpath(p) for p in r]
             if kind == 'dll':
                 r = filedialog.askopenfilename(parent=root, title='보안 모듈 DLL 선택',
@@ -487,7 +487,7 @@ def run_window(api, minimized=False):
             pass
 
     win.events.loaded += on_loaded
-    webview.start(debug=os.environ.get('HWPCONV_DEBUG') == '1', private_mode=False)
+    webview.start(debug=os.environ.get('HWPCONV_DEBUG') == '1', private_mode=True)  # 화면 캐시를 남기지 않음 (업데이트 후 옛 화면 방지)
     # 창을 닫으면 남은 작업을 멈추고 숨겨진 한글을 정리한 뒤 끝낸다
     api._jobs.shutdown()
     api._jobs._thread.join(timeout=10)

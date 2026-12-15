@@ -24,7 +24,7 @@ import subprocess
 
 import pdfops
 
-APP_VERSION = '1.2.1'
+APP_VERSION = '1.2.2'
 
 FORMATS = {
     'pdf': {'label': 'PDF', 'ext': '.pdf', 'save': ['PDF']},

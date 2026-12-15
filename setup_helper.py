@@ -25,7 +25,7 @@ def need(module):
 
 def main():
     print('=' * 56)
-    print('  HWP&DOC 변환기 v1.2.1 설치')
+    print('  HWP&DOC 변환기 v1.2.2 설치')
     print('  파이썬:', sys.executable, '(%d.%d)' % sys.version_info[:2])
     print('=' * 56)
     if sys.version_info < (3, 8):
@@ -81,7 +81,7 @@ foreach ($place in @('Desktop', 'SendTo')) {
   $s.Arguments = $env:HC_ARGS
   $s.WorkingDirectory = $env:HC_DIR
   $s.IconLocation = $env:HC_ICON + ',0'
-  $s.Description = 'HWP·Word 문서를 PDF·HWP·HWPX·DOCX·TXT로 변환'
+  $s.Description = 'HWP·DOC 문서를 PDF·HWP·HWPX·DOCX·TXT로 변환'
   $s.Save()
   Write-Output ('  OK ' + $place)
 }
