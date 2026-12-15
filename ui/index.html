@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HWP 변환기</title>
+<title>HWP&amp;DOC 변환기</title>
 <link rel="icon" href="/icon.ico">
 <!--BOOT-->
 <style>
@@ -248,7 +248,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14h6M13 11.5l2.5 2.5-2.5 2.5"/></svg>
     </div>
     <div class="brand">
-      <h1>HWP 변환기</h1>
+      <h1>HWP&amp;DOC 변환기</h1>
       <p>한글·Word 문서를 PDF·HWP·HWPX·DOCX·TXT로 바꿔 원본 폴더에 바로 저장</p>
     </div>
     <div class="sp"></div>
@@ -320,7 +320,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
       </div>
     </section>
   </main>
-  <div class="foot"><span id="ver">v1.2.0</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
+  <div class="foot"><span id="ver">v1.2.1</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
 </div>
 
 <div class="overlay" id="overlay"><div>여기에 놓으면 변환 목록에 추가합니다</div></div>
@@ -446,7 +446,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
         <label class="radio" style="padding:0"><input type="checkbox" id="wExisting"> 지금 폴더에 있는 문서도 변환 (끄면 앞으로 들어오는 문서만)</label>
         <div><button class="btn pri xs" id="wAdd" disabled>감시 폴더 추가</button></div>
       </div>
-      <label class="radio" style="margin-top:8px"><input type="checkbox" id="sAuto"> 윈도우를 켤 때 HWP 변환기 자동 실행 (최소화 상태)</label>
+      <label class="radio" style="margin-top:8px"><input type="checkbox" id="sAuto"> 윈도우를 켤 때 HWP&amp;DOC 변환기 자동 실행 (최소화 상태)</label>
       <p class="d">감시는 이 앱이 켜져 있는 동안만 동작합니다. 창을 닫지 말고 최소화해 두세요. 원본을 고쳐 저장하면 결과 파일을 새로 만들어 덮어씁니다. 감시 폴더 결과에도 파일 이름 규칙과 PDF 옵션(워터마크·인쇄 제한)이 적용됩니다.</p>
     </div>
 
@@ -1082,7 +1082,7 @@ function bind() {
       toast('보안 모듈을 등록했습니다. 한글이 다음에 실행될 때부터 확인 창이 뜨지 않습니다.', 'ok', 6000);
     } catch (e) { toast('등록하지 못했습니다: ' + esc(e.message), 'err'); }
   };
-  $('#sQuit').onclick = async () => { await bridge.call('quit'); document.body.innerHTML = '<div style="padding:40px;font-size:15px">HWP 변환기를 종료했습니다. 이 탭을 닫아도 됩니다.</div>'; };
+  $('#sQuit').onclick = async () => { await bridge.call('quit'); document.body.innerHTML = '<div style="padding:40px;font-size:15px">HWP&amp;DOC 변환기를 종료했습니다. 이 탭을 닫아도 됩니다.</div>'; };
 }
 
 async function boot() {

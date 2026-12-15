@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""HWP 변환기 v1.2.0 - 한글(HWP) 문서를 PDF·HWPX·DOCX·TXT로 일괄 변환해 원본 폴더에 저장한다.
+"""HWP&DOC 변환기 v1.2.1 - 한글·Word 문서를 PDF·HWP·HWPX·DOCX·TXT로 일괄 변환해 원본 폴더에 저장한다.
 
 실행 방식
   * 창 모드(기본): pywebview 창. 끌어다 놓은 파일·폴더의 실제 경로를 받아 원본 폴더에 바로 저장.
@@ -23,7 +23,7 @@ sys.path.insert(0, BASE)
 import converter as cv  # noqa: E402
 import watcher as wt  # noqa: E402
 
-TITLE = 'HWP 변환기'
+TITLE = 'HWP&DOC 변환기'
 UI_FILE = os.path.join(BASE, 'ui', 'index.html')
 ICON_FILE = os.path.join(BASE, 'icon.ico')
 IPC_PORT = 51932          # 이미 켜진 앱에 경로를 넘길 때 쓰는 로컬 포트
@@ -48,7 +48,8 @@ LOG_DIR = os.path.join(DATA_DIR, 'logs')
 SETTINGS_FILE = os.path.join(DATA_DIR, 'settings.json')
 WATCH_STATE_FILE = os.path.join(DATA_DIR, 'watch_state.json')
 ENTRY_FILE = os.path.join(BASE, 'HWP변환기.pyw')
-AUTOSTART_NAME = 'HWP 변환기 자동실행.lnk'
+AUTOSTART_NAME = 'HWP&DOC 변환기 자동실행.lnk'
+OLD_AUTOSTART_NAMES = ['HWP 변환기 자동실행.lnk']  # v1.2.0 이전 이름
 
 
 def _redirect_output_if_windowless():
@@ -112,6 +113,15 @@ class Api:
         self._dialog_lock = threading.Lock()
         self._window = None
         self._on_quit = None
+        if self._store.get().get('autostart'):  # 이름이 바뀐 자동 실행 바로가기 다시 만들기
+            try:
+                startup = os.path.join(os.environ.get('APPDATA', ''), 'Microsoft', 'Windows', 'Start Menu',
+                                       'Programs', 'Startup')
+                if sys.platform == 'win32' and any(os.path.exists(os.path.join(startup, n))
+                                                   for n in OLD_AUTOSTART_NAMES):
+                    self.set_autostart(True)
+            except Exception:
+                traceback.print_exc()
 
     # ---- 내부
     def _push_incoming(self, paths):
@@ -217,6 +227,9 @@ class Api:
             startup = os.path.join(os.environ.get('APPDATA', ''), 'Microsoft', 'Windows', 'Start Menu',
                                    'Programs', 'Startup')
             link = os.path.join(startup, AUTOSTART_NAME)
+            for old in OLD_AUTOSTART_NAMES:  # 예전 이름의 바로가기는 정리
+                if os.path.exists(os.path.join(startup, old)):
+                    os.remove(os.path.join(startup, old))
             if enabled:
                 pythonw = os.path.join(os.path.dirname(sys.executable), 'pythonw.exe')
                 if not os.path.exists(pythonw):
@@ -531,7 +544,7 @@ def run_browser(api, open_browser=True, port=0):
     url = 'http://127.0.0.1:%d/' % server.server_address[1]
     api._on_quit = server.shutdown
     start_ipc_listener(api, on_receive=(lambda: webbrowser.open(url)) if open_browser else None)
-    print('HWP 변환기 브라우저 모드:', url, flush=True)
+    print('HWP&DOC 변환기 브라우저 모드:', url, flush=True)
     if open_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     try:

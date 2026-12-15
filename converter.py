@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""HWP 변환기 - 변환 엔진(한글 COM)과 작업 큐.
+"""HWP&DOC 변환기 - 변환 엔진(한글 COM)과 작업 큐.
 
 한글(한컴오피스)이 설치된 윈도우 PC에서 HWPFrame.HwpObject 자동화로
 HWP 문서를 PDF·HWPX·DOCX·TXT로 저장한다. 결과는 원본과 같은 폴더(또는
@@ -24,7 +24,7 @@ import subprocess
 
 import pdfops
 
-APP_VERSION = '1.2.0'
+APP_VERSION = '1.2.1'
 
 FORMATS = {
     'pdf': {'label': 'PDF', 'ext': '.pdf', 'save': ['PDF']},

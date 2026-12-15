@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""HWP 변환기 - PDF 후처리: 쪽수 확인, 워터마크, 인쇄·복사 제한, 합본."""
+"""HWP&DOC 변환기 - PDF 후처리: 쪽수 확인, 워터마크, 인쇄·복사 제한, 합본."""
 import io
 import os
 import math

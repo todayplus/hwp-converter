@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""HWP 변환기 설치 도우미 - 설치.bat이 실행한다.
+"""HWP&DOC 변환기 설치 도우미 - 설치.bat이 실행한다.
 
 1) 필요한 파이썬 패키지(pywebview, pywin32, pypdf, reportlab, cryptography) 설치
 2) 한글 자동화 등록 여부 확인
@@ -11,7 +11,8 @@ import subprocess
 import importlib.util
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-NAME = 'HWP 변환기'
+NAME = 'HWP&DOC 변환기'
+OLD_NAMES = ['HWP 변환기']  # 예전 바로가기 이름 (정리용)
 
 
 def step(n, text):
@@ -24,7 +25,7 @@ def need(module):
 
 def main():
     print('=' * 56)
-    print('  HWP 변환기 v1.2.0 설치')
+    print('  HWP&DOC 변환기 v1.2.1 설치')
     print('  파이썬:', sys.executable, '(%d.%d)' % sys.version_info[:2])
     print('=' * 56)
     if sys.version_info < (3, 8):
@@ -65,18 +66,22 @@ def main():
         pythonw = sys.executable
     entry = os.path.join(BASE, 'HWP변환기.pyw')
     icon = os.path.join(BASE, 'icon.ico')
-    env = dict(os.environ, HC_TARGET=pythonw, HC_ARGS='"%s"' % entry, HC_DIR=BASE, HC_ICON=icon, HC_NAME=NAME)
+    env = dict(os.environ, HC_TARGET=pythonw, HC_ARGS='"%s"' % entry, HC_DIR=BASE, HC_ICON=icon, HC_NAME=NAME,
+               HC_OLD=';'.join(OLD_NAMES))
     ps = r'''
 $ws = New-Object -ComObject WScript.Shell
 foreach ($place in @('Desktop', 'SendTo')) {
   $dir = [Environment]::GetFolderPath($place)
   if (-not $dir) { continue }
+  foreach ($old in ($env:HC_OLD -split ';')) {
+    if ($old) { Remove-Item -LiteralPath (Join-Path $dir ($old + '.lnk')) -ErrorAction SilentlyContinue }
+  }
   $s = $ws.CreateShortcut((Join-Path $dir ($env:HC_NAME + '.lnk')))
   $s.TargetPath = $env:HC_TARGET
   $s.Arguments = $env:HC_ARGS
   $s.WorkingDirectory = $env:HC_DIR
   $s.IconLocation = $env:HC_ICON + ',0'
-  $s.Description = 'HWP 문서를 PDF/HWPX로 변환'
+  $s.Description = 'HWP·Word 문서를 PDF·HWP·HWPX·DOCX·TXT로 변환'
   $s.Save()
   Write-Output ('  OK ' + $place)
 }
@@ -98,9 +103,9 @@ foreach ($place in @('Desktop', 'SendTo')) {
         pass
 
     step(4, '완료')
-    print('  - 바탕화면의 "HWP 변환기"를 더블클릭해 실행하세요.')
+    print('  - 바탕화면의 "HWP&DOC 변환기"를 더블클릭해 실행하세요.')
     print('  - 작업 표시줄에 고정: 바로가기 우클릭 > (더 많은 옵션 표시) > 작업 표시줄에 고정')
-    print('  - 탐색기에서 파일/폴더 선택 > 우클릭 > 보내기 > HWP 변환기 로도 바로 넣을 수 있습니다.')
+    print('  - 탐색기에서 파일/폴더 선택 > 우클릭 > 보내기 > HWP&DOC 변환기 로도 바로 넣을 수 있습니다.')
     return 0
 
 
