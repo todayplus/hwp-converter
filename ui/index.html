@@ -126,7 +126,8 @@ button.chip:hover{border-color:var(--pri);color:var(--pri)}
 .st-done.warn .sti{background:#E59B1C}
 .st-error .sti{background:var(--err);color:#fff}
 .st-skipped .sti,.st-canceled .sti{background:#C4CBD8;color:#fff}
-.st-error .msg{color:var(--err);font-weight:600}
+.st-error .msg{color:var(--err);font-weight:600;cursor:copy}
+.st-done.warn .msg{cursor:copy}
 .st-done .msg{color:var(--ok)}
 .st-done.warn .msg{color:var(--warn);font-weight:600}
 .st-running .msg{color:var(--pri);font-weight:600}
@@ -312,7 +313,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
       </div>
     </section>
   </main>
-  <div class="foot"><span id="ver">v1.1.0</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
+  <div class="foot"><span id="ver">v1.1.1</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
 </div>
 
 <div class="overlay" id="overlay"><div>여기에 놓으면 변환 목록에 추가합니다</div></div>
@@ -535,6 +536,17 @@ function beep() {
   } catch (e) {}
 }
 
+async function copyText(text) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (e2) {}
+    ta.remove();
+  }
+  toast(ok ? '오류 내용을 복사했습니다. 대화창에 붙여 넣어 보내 주세요.' : esc(text), ok ? 'ok' : 'warn', ok ? 3500 : 12000);
+}
+
 /* ---------------- 배너 */
 function renderBanners() {
   const b = []; const env = S.env || {};
@@ -710,6 +722,7 @@ function upsertRow(it) {
   el.querySelector('.sub').innerHTML = (out ? '→ ' + esc(out) : '') + (it.source === 'watch' ? '<span class="src-watch">감시</span>' : '');
   el.querySelector('.sub').title = it.dst || '';
   const m = el.querySelector('.msg'); m.textContent = it.msg || ST_LABEL[it.status]; m.title = it.msg || '';
+  if (it.status === 'error' || it.warn) m.setAttribute('aria-label', (it.msg || '') + ' (클릭하면 복사)');
   el.querySelector('.secs').textContent = it.secs != null ? it.secs + '초' : '';
   el.querySelector('[data-act=open]').style.visibility = it.status === 'done' ? 'visible' : 'hidden';
 }
@@ -897,6 +910,8 @@ function bind() {
 
   $('#tabs').onclick = e => { const t = e.target.closest('.tab'); if (!t) return; $$('#tabs .tab').forEach(x => x.classList.toggle('on', x === t)); $('#list').dataset.filter = t.dataset.f; };
   $('#list').addEventListener('click', e => {
+    const m = e.target.closest('.st-error .msg, .warn .msg');
+    if (m) { copyText(m.title || m.textContent); return; }
     const b = e.target.closest('.ib'); if (!b) return;
     const r = S.rows.get(Number(b.closest('.row').dataset.id)); if (!r) return;
     const it = r.it;

@@ -14,7 +14,9 @@ import csv
 import time
 import queue
 import random
+import shutil
 import string
+import tempfile
 import datetime
 import threading
 import traceback
@@ -22,7 +24,7 @@ import subprocess
 
 import pdfops
 
-APP_VERSION = '1.1.0'
+APP_VERSION = '1.1.1'
 
 FORMATS = {
     'pdf': {'label': 'PDF', 'ext': '.pdf', 'save': ['PDF']},
@@ -83,6 +85,32 @@ SKIP_DIR_NAMES = {'$recycle.bin', 'system volume information', '.git', 'node_mod
 SCAN_LIMIT = 5000
 ENGINE_IDLE_QUIT_SEC = 45
 TEMP_PREFIX = '~hwpconv_'
+
+
+def _work_dir():
+    """한글이 결과를 쓰는 작업 폴더. 원본 폴더 이름의 #·&·+·괄호 같은 글자가 저장을 방해하지 않도록
+    단순한 경로(긴 이름, ~ 없음)를 쓴다."""
+    base = os.environ.get('LOCALAPPDATA') or tempfile.gettempdir()
+    try:
+        base = os.path.realpath(base)
+    except OSError:
+        pass
+    d = os.path.join(base, 'HWPConverter', 'work')
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _com_msg(e):
+    """pywin32 COM 오류에서 읽을 수 있는 설명만 뽑는다."""
+    try:
+        args = getattr(e, 'args', ())
+        if len(args) >= 3 and isinstance(args[2], tuple) and len(args[2]) >= 3 and args[2][2]:
+            return '%s (%s)' % (args[2][2], args[1])
+        if len(args) >= 2 and isinstance(args[1], str):
+            return args[1]
+    except Exception:
+        pass
+    return str(e)[:160]
 BAD_NAME_CHARS = '\\/:*?"<>|'
 NO_WINDOW = 0x08000000
 
@@ -314,6 +342,20 @@ class EngineError(Exception):
     pass
 
 
+def _wait_file(path, timeout):
+    """저장 명령이 끝난 뒤 파일이 늦게 써지는 경우가 있어 크기가 멈출 때까지 잠시 기다린다."""
+    deadline = time.time() + timeout
+    last = -1
+    while True:
+        size = os.path.getsize(path) if os.path.isfile(path) else -1
+        if size > 0 and size == last:
+            return True
+        last = size
+        if time.time() >= deadline:
+            return size > 0
+        time.sleep(0.3)
+
+
 def _hwp_pids():
     if sys.platform != 'win32':
         return set()
@@ -338,6 +380,7 @@ class HwpComEngine:
         self.hwp = None
         self.security_ok = None
         self.pids = set()
+        self.last_attempts = []
         self._co = False
 
     def start(self):
@@ -401,8 +444,9 @@ class HwpComEngine:
             except Exception:
                 pass
         if not ok:
-            raise EngineError('%s 저장에 실패했습니다 (배포용 문서이거나 이 한글 버전이 지원하지 않는 형식일 수 있음)'
-                              % FORMATS[fmt]['label'])
+            tried = ' / '.join(self.last_attempts) or '기록 없음'
+            print('[저장 실패] %s → %s | %s' % (src, FORMATS[fmt]['label'], tried), file=sys.stderr, flush=True)
+            raise EngineError('%s 저장에 실패했습니다 — 시도: %s' % (FORMATS[fmt]['label'], tried))
         if fmt == 'docx':
             with open(dst, 'rb') as f:
                 if f.read(2) != b'PK':
@@ -410,19 +454,42 @@ class HwpComEngine:
         return {'pages': pages}
 
     def _save_as(self, dst, fmt):
+        """여러 방법으로 저장을 시도하고, 각 시도의 결과를 self.last_attempts에 남긴다."""
+        hwp = self.hwp
+        self.last_attempts = []
         for f in FORMATS[fmt]['save']:
+            ok = False
             try:
-                if self.hwp.SaveAs(dst, f) and os.path.isfile(dst) and os.path.getsize(dst) > 0:
+                ok = bool(hwp.SaveAs(dst, f, ''))
+                self.last_attempts.append('SaveAs(%s)=%s' % (f, ok))
+            except Exception as e:
+                self.last_attempts.append('SaveAs(%s) 오류 %s' % (f, _com_msg(e)))
+            if _wait_file(dst, 20 if ok else 1.5):
+                return True
+        if fmt == 'pdf':  # 한글 메뉴의 'PDF로 저장하기'와 같은 동작으로 한 번 더
+            for action in ('FileSaveAsPdf', 'FileSaveAs_S'):
+                ok = False
+                try:
+                    pset = hwp.HParameterSet.HFileOpenSave
+                    hwp.HAction.GetDefault(action, pset.HSet)
+                    pset.FileName = dst
+                    pset.Format = 'PDF'
+                    pset.Attributes = 0
+                    ok = bool(hwp.HAction.Execute(action, pset.HSet))
+                    self.last_attempts.append('%s=%s' % (action, ok))
+                except Exception as e:
+                    self.last_attempts.append('%s 오류 %s' % (action, _com_msg(e)))
+                if _wait_file(dst, 20 if ok else 1.5):
                     return True
-            except Exception:
-                pass
         return False
 
     def _save_txt(self, dst, encoding):
+        self.last_attempts = []
         try:
             text = self.hwp.GetTextFile('UNICODE', '')
-        except Exception:
+        except Exception as e:
             text = None
+            self.last_attempts.append('GetTextFile 오류 %s' % _com_msg(e))
         if isinstance(text, str):
             _write_text(dst, text, encoding)
             return True
@@ -608,9 +675,21 @@ class JobManager:
         self.engine_state = 'idle'     # idle | starting | ready | error
         self.engine_msg = ''
         self.security_ok = None
+        self._clean_work_dir()
         self._thread = threading.Thread(target=self._worker, name='hwp-worker', daemon=True)
         self._thread.start()
         threading.Thread(target=self._monitor, name='hwp-timeout', daemon=True).start()
+
+    @staticmethod
+    def _clean_work_dir():
+        try:
+            d = _work_dir()
+            for n in os.listdir(d):
+                p = os.path.join(d, n)
+                if os.path.isfile(p) and time.time() - os.path.getmtime(p) > 3600:
+                    _silent_remove(p)
+        except OSError:
+            pass
 
     # ---- 상태
     def _touch(self, item, **kw):
@@ -805,8 +884,9 @@ class JobManager:
         t0 = time.time()
         ext = FORMATS[fmt]['ext']
         rnd = ''.join(random.choice(string.ascii_lowercase + string.digits) for _ in range(8))
-        tmp = os.path.join(os.path.dirname(dst), TEMP_PREFIX + rnd + ext)
-        tmp2 = os.path.join(os.path.dirname(dst), TEMP_PREFIX + rnd + '_p' + ext)
+        work = _work_dir()
+        tmp = os.path.join(work, 'job%d_%s%s' % (item['id'], rnd, ext))
+        tmp2 = os.path.join(work, 'job%d_%s_p%s' % (item['id'], rnd, ext))
         notes, warn, pages = [], False, None
         attempt = 0
         while True:
@@ -837,10 +917,7 @@ class JobManager:
                             _silent_remove(tmp2)
                             warn = True
                             notes.append('PDF 옵션 미적용: %s' % e)
-                try:
-                    os.replace(tmp, dst)
-                except PermissionError:
-                    raise EngineError('같은 이름의 결과 파일이 다른 프로그램에서 열려 있어 저장하지 못했습니다')
+                _place(tmp, dst)
                 break
             except Exception as e:
                 _silent_remove(tmp)
@@ -976,6 +1053,21 @@ class JobManager:
                                 '감시 폴더' if item.get('source') == 'watch' else '직접'])
         except Exception:
             pass
+
+
+def _place(tmp, dst):
+    """작업 폴더의 결과를 목적지로 옮긴다. 임시 이름으로 복사한 뒤 바꿔 반쯤 만든 파일이 남지 않게 한다."""
+    part = os.path.join(os.path.dirname(dst), TEMP_PREFIX + os.path.basename(tmp))
+    try:
+        shutil.copyfile(tmp, part)
+        os.replace(part, dst)
+    except PermissionError:
+        _silent_remove(part)
+        raise EngineError('같은 이름의 결과 파일이 다른 프로그램에서 열려 있어 저장하지 못했습니다')
+    except OSError as e:
+        _silent_remove(part)
+        raise EngineError('결과를 저장 폴더로 옮기지 못했습니다: %s' % e)
+    _silent_remove(tmp)
 
 
 def _silent_remove(p):
