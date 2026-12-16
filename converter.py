@@ -23,8 +23,9 @@ import traceback
 import subprocess
 
 import pdfops
+import docxfix
 
-APP_VERSION = '1.2.2'
+APP_VERSION = '1.2.3'
 
 FORMATS = {
     'pdf': {'label': 'PDF', 'ext': '.pdf', 'save': ['PDF']},
@@ -446,8 +447,20 @@ class HwpComEngine:
     OPEN_FORMATS = {'hwp': ['HWP'], 'hwpx': ['HWPX'], 'doc': ['MSWORD', ''], 'docx': ['OOXML', 'MSWORD', '']}
 
     def convert(self, src, dst, fmt, txt_encoding='utf-8'):
-        hwp = self.hwp
         kind = input_kind(src) or 'hwp'
+        fixed, note = (None, '')
+        if kind == 'docx':  # 한글은 Word의 큰 머리말(레터헤드)을 잘라 먹으므로 고친 사본으로 연다
+            fixed, note = docxfix.prepare_for_hwp(src, _work_dir())
+        try:
+            info = self._convert(fixed or src, dst, fmt, txt_encoding, kind)
+        finally:
+            _silent_remove(fixed)
+        if note:
+            info.setdefault('notes', []).append(note)
+        return info
+
+    def _convert(self, src, dst, fmt, txt_encoding, kind):
+        hwp = self.hwp
         opened, tries = False, []
         for f in self.OPEN_FORMATS.get(kind, ['']):
             try:
@@ -578,6 +591,12 @@ class MockEngine:
             raise EngineError('RPC 서버를 사용할 수 없습니다')
         if 'fail' in base or '실패' in base:
             raise EngineError('문서를 열지 못했습니다 (암호가 걸렸거나 손상된 문서일 수 있음)')
+        notes = []
+        if self.name == '모의 한글' and input_kind(src) == 'docx':
+            fixed, note = docxfix.prepare_for_hwp(src, _work_dir())
+            _silent_remove(fixed)
+            if note:
+                notes.append(note)
         pages = 2 + len(base) % 4
         if fmt == 'pdf':
             _mock_pdf(dst, pages - (1 if '누락' in base else 0), os.path.basename(src))
@@ -586,7 +605,7 @@ class MockEngine:
         else:
             with open(dst, 'wb') as f:
                 f.write(b'PK mock ' + fmt.encode())
-        return {'pages': pages}
+        return {'pages': pages, 'notes': notes}
 
     def stop(self):
         pass
@@ -720,7 +739,81 @@ class WordComEngine:
             self._co = False
 
 
+_LO = None
+
+
+def lo_path():
+    """LibreOffice(soffice) 실행 파일 경로. 없으면 ''."""
+    global _LO
+    if _LO is None:
+        cands = [os.environ.get('HWPCONV_SOFFICE') or '']
+        for env in ('ProgramFiles', 'ProgramW6432', 'ProgramFiles(x86)'):
+            if os.environ.get(env):
+                cands.append(os.path.join(os.environ[env], 'LibreOffice', 'program', 'soffice.exe'))
+        cands += [shutil.which('soffice') or '', shutil.which('libreoffice') or '']
+        _LO = next((c for c in cands if c and os.path.isfile(c)), '')
+    return _LO
+
+
+class LibreOfficeEngine:
+    """MS Word가 없을 때 Word 문서를 PDF·DOCX·TXT로 만드는 엔진. 머리말이 길면 Word처럼 본문을 민다."""
+    name = 'LibreOffice'
+    FILTERS = {'pdf': 'pdf:writer_pdf_Export', 'docx': 'docx:MS Word 2007 XML', 'txt': 'txt:Text (encoded):UTF8'}
+
+    def __init__(self):
+        self.exe = lo_path()
+        self.proc = None
+        self.security_ok = True
+        self.pids = set()
+        self.profile = os.path.join(os.path.dirname(_work_dir()), 'lo-profile')
+
+    def start(self):
+        if not self.exe:
+            raise EngineError('LibreOffice를 찾지 못했습니다')
+        os.makedirs(self.profile, exist_ok=True)
+
+    def alive(self):
+        return True
+
+    def kill(self):
+        if self.proc is not None and self.proc.poll() is None:
+            self.proc.kill()
+            return True
+        return False
+
+    def convert(self, src, dst, fmt, txt_encoding='utf-8'):
+        if fmt not in self.FILTERS:
+            raise EngineError('LibreOffice로는 %s 형식을 만들 수 없습니다' % FORMATS[fmt]['label'])
+        out = tempfile.mkdtemp(prefix='lo_', dir=_work_dir())
+        try:
+            tmp_src = os.path.join(out, 'src' + os.path.splitext(src)[1].lower())
+            shutil.copyfile(src, tmp_src)  # 출력 이름이 원본 이름을 따르므로 단순한 이름의 사본으로 변환
+            import pathlib
+            cmd = [self.exe, '-env:UserInstallation=' + pathlib.Path(self.profile).as_uri(), '--headless',
+                   '--norestore', '--nolockcheck', '--nodefault', '--nofirststartwizard',
+                   '--convert-to', self.FILTERS[fmt], '--outdir', out, tmp_src]
+            self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                         creationflags=NO_WINDOW if sys.platform == 'win32' else 0)
+            _, err = self.proc.communicate()
+            result = os.path.join(out, 'src' + FORMATS[fmt]['ext'])
+            if not os.path.isfile(result) or os.path.getsize(result) == 0:
+                msg = (err or b'').decode('utf-8', 'replace').strip()[-160:]
+                raise EngineError('LibreOffice가 %s 파일을 만들지 못했습니다%s' % (FORMATS[fmt]['label'], ': ' + msg if msg else ''))
+            shutil.move(result, dst)
+            if fmt == 'txt':
+                _reencode_text_file(dst, txt_encoding)
+        finally:
+            self.proc = None
+            shutil.rmtree(out, ignore_errors=True)
+        return {'pages': None}
+
+    def stop(self):
+        self.kill()
+
+
 def make_engine(settings, kind='hwp'):
+    if kind == 'lo':
+        return LibreOfficeEngine()
     if is_mock():
         eng = MockEngine()
         eng.name = '모의 Word' if kind == 'word' else '모의 한글'
@@ -750,7 +843,8 @@ def word_available():
 
 def check_environment():
     info = {'platform': sys.platform, 'mock': is_mock(), 'pywin32': False,
-            'hwp_registered': False, 'security_dll': '', 'word_registered': word_available()}
+            'hwp_registered': False, 'security_dll': '', 'word_registered': word_available(),
+            'lo_path': lo_path()}
     info.update(pdfops.status())
     if is_mock():
         info.update(pywin32=True, hwp_registered=True)
@@ -838,6 +932,7 @@ class JobManager:
         self._engines = {}             # 'hwp' → 한글, 'word' → MS Word
         self._cur_engine = None
         self._word_failed = False
+        self._failed_kinds = set()
         self._current = None
         self.engine_state = 'idle'     # idle | starting | ready | error
         self.engine_name = '한글'
@@ -959,7 +1054,7 @@ class JobManager:
         eng = self._engines.get(kind)
         if eng is not None:
             return eng
-        label = 'MS Word' if kind == 'word' else '한글'
+        label = {'word': 'MS Word', 'lo': 'LibreOffice'}.get(kind, '한글')
         self.engine_state, self.engine_msg, self.engine_name = 'starting', '%s 실행 중' % label, label
         self._rev_bump()
         eng = make_engine(self._get_settings(), kind)
@@ -992,10 +1087,17 @@ class JobManager:
             self.engine_state, self.engine_msg = 'idle', ''
         self._rev_bump()
 
-    def _wants_word(self, src, fmt):
+    def _engine_order(self, src, fmt):
+        """Word 문서의 PDF·DOCX·TXT: MS Word → LibreOffice → 한글. 그 밖에는 한글."""
         s = self._get_settings()
-        return (input_kind(src) in WORD_KINDS and fmt in ('pdf', 'docx', 'txt') and s.get('use_ms_word', True)
-                and not self._word_failed and word_available())
+        order = []
+        if input_kind(src) in WORD_KINDS and fmt in ('pdf', 'docx', 'txt') and s.get('use_ms_word', True):
+            if not self._word_failed and word_available():
+                order.append('word')
+            if 'lo' not in self._failed_kinds and lo_path():
+                order.append('lo')
+        order.append('hwp')
+        return order
 
     def _monitor(self):
         """시간 제한을 넘긴 문서가 있으면 이 앱이 띄운 한글(또는 Word)만 강제 종료한다."""
@@ -1067,30 +1169,36 @@ class JobManager:
         tmp = os.path.join(work, 'job%d_%s%s' % (item['id'], rnd, ext))
         tmp2 = os.path.join(work, 'job%d_%s_p%s' % (item['id'], rnd, ext))
         notes, warn, pages = [], False, None
-        ekind = 'word' if self._wants_word(src, fmt) else 'hwp'
-        try:
-            eng = self._get_engine(ekind)
-        except Exception as e:
-            if ekind == 'word':  # Word를 쓸 수 없으면 이번 실행 동안은 한글로 바꾼다
-                self._word_failed = True
-                notes.append('MS Word를 쓸 수 없어 한글로 변환')
-                ekind = 'hwp'
-                try:
-                    eng = self._get_engine('hwp')
-                except Exception as e2:
-                    self._fail(item, str(e2))
+        order = self._engine_order(src, fmt)
+        eng, ekind, skipped = None, None, []
+        for k in order:
+            try:
+                eng, ekind = self._get_engine(k), k
+                break
+            except Exception as e:
+                if k == 'hwp':
+                    self._fail(item, str(e))
                     return
-            else:
-                self._fail(item, str(e))
-                return
-        if ekind == 'word':
-            notes.append('MS Word로 변환')
+                # 이번 실행 동안은 다음 엔진으로 넘긴다
+                if k == 'word':
+                    self._word_failed = True
+                else:
+                    self._failed_kinds.add(k)
+                skipped.append({'word': 'MS Word', 'lo': 'LibreOffice'}[k])
+        label = {'word': 'MS Word로 변환', 'lo': 'LibreOffice로 변환'}.get(ekind)
+        if skipped:
+            notes.append('%s를 쓸 수 없어 %s' % ('·'.join(skipped), label or '한글로 변환'))
+        elif label:
+            notes.append(label)
+        elif input_kind(src) in WORD_KINDS:
+            notes.append('한글로 변환')
         self._cur_engine = eng
         attempt = 0
         while True:
             attempt += 1
             try:
                 info = eng.convert(src, tmp, fmt, o.get('txt_encoding', 'utf-8')) or {}
+                notes += [n for n in info.get('notes', []) if n not in notes]
                 if fmt != 'txt' and (not os.path.isfile(tmp) or os.path.getsize(tmp) == 0):
                     raise EngineError('결과 파일이 만들어지지 않았습니다')
                 pages = info.get('pages')
@@ -1099,7 +1207,7 @@ class JobManager:
                     if o.get('verify_pages') and pages and pdf_pages is not None and pdf_pages != pages:
                         warn = True
                         notes.append('쪽수 다름: %s %d쪽 / PDF %d쪽'
-                                     % ('Word' if ekind == 'word' else '한글', pages, pdf_pages))
+                                     % ({'word': 'Word', 'lo': 'LibreOffice'}.get(ekind, '한글'), pages, pdf_pages))
                     pages = pdf_pages or pages
                     if o.get('wm') or o.get('protect'):
                         wm = None
@@ -1125,7 +1233,7 @@ class JobManager:
                 if killed:
                     self._stop_engine(ekind)
                     self._fail(item, '%d초 넘게 응답이 없어 건너뜀 (%s을 다시 시작함)'
-                               % (killed, 'Word' if ekind == 'word' else '한글'),
+                               % (killed, {'word': 'Word', 'lo': 'LibreOffice'}.get(ekind, '한글')),
                                secs=round(time.time() - t0, 1))
                     # 같은 문서의 다른 형식도 멈출 가능성이 높으므로 함께 건너뛴다
                     with self._lock:

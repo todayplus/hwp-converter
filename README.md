@@ -6,7 +6,7 @@
 ## 주요 기능
 
 - 여러 폴더의 HWP·DOC 파일·폴더를 한꺼번에 끌어다 놓기 (하위 폴더 포함), 탐색기 ‘보내기’ 메뉴
-- Word → PDF·HWP·HWPX·TXT, DOC → DOCX (MS Word 또는 한글)
+- Word → PDF·HWP·HWPX·TXT, DOC → DOCX (MS Word → LibreOffice → 한글 순, 한글로 열 때 큰 머리말 보정)
 - 넣을 때마다 형식 선택 (여러 형식 동시 가능) 또는 정한 형식으로 바로 변환
 - 파일 이름 규칙: `{이름}` `{사건번호}` `{날짜}` `{폴더}` — 예) `SP26-144_명세서_제출용.pdf`
 - PDF 옵션: 워터마크, 인쇄·복사 제한, 쪽수 확인(한글 쪽수와 비교)
@@ -31,6 +31,7 @@
 | `converter.py` | 한글·MS Word 자동화 변환 엔진, 작업 큐, 파일 이름 규칙, 합본 처리 |
 | `pdfops.py` | PDF 쪽수 확인·워터마크·인쇄/복사 제한·합본 |
 | `watcher.py` | 감시 폴더 |
+| `docxfix.py` | 한글로 DOCX를 열기 전 큰 머리말(레터헤드)·꼬리말 높이 보정 |
 | `ui/index.html` | 화면 |
 | `setup_helper.py`, `설치.bat`, `실행_콘솔.bat`, `HWP변환기.pyw` | 설치·실행 |
 

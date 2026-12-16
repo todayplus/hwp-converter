@@ -320,7 +320,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
       </div>
     </section>
   </main>
-  <div class="foot"><span id="ver">v1.2.2</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
+  <div class="foot"><span id="ver">v1.2.3</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
 </div>
 
 <div class="overlay" id="overlay"><div>여기에 놓으면 HWP·DOC 문서를 변환 목록에 추가합니다</div></div>
@@ -459,8 +459,8 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
       <label class="radio"><input type="checkbox" id="sRec"> 폴더를 넣으면 하위 폴더까지 찾기</label>
       <label class="radio"><input type="checkbox" id="sHwpx"> HWPX 파일도 변환 대상에 넣기</label>
       <label class="radio"><input type="checkbox" id="sWord"> Word(DOC·DOCX) 문서도 변환 대상에 넣기</label>
-      <label class="radio"><input type="checkbox" id="sMsWord"> Word 문서의 PDF·DOCX·TXT는 MS Word로 만들기 <span class="muted" id="sWordState"></span></label>
-      <p class="d" style="margin:0 0 6px 24px">MS Word로 만들면 Word에서 보던 모양 그대로 PDF가 됩니다. Word 문서를 HWP·HWPX로 바꿀 때는 항상 한글을 씁니다. 형식 선택 창에서는 문서 종류를 그때그때 켜고 끌 수 있습니다.</p>
+      <label class="radio"><input type="checkbox" id="sMsWord"> Word 문서의 PDF·DOCX·TXT는 MS Word로 만들기 (없으면 LibreOffice) <span class="muted" id="sWordState"></span></label>
+      <p class="d" style="margin:0 0 6px 24px">MS Word(없으면 LibreOffice)로 만들면 Word에서 보던 모양 그대로 PDF가 됩니다. 둘 다 없으면 한글로 바꾸는데, 이때 1쪽 레터헤드처럼 큰 머리말은 잘리지 않게 본문 위쪽에 고정해 넣습니다. Word 문서를 HWP·HWPX로 바꿀 때는 항상 한글을 씁니다. 형식 선택 창에서는 문서 종류를 그때그때 켜고 끌 수 있습니다.</p>
       <label class="radio"><input type="checkbox" id="sHide"> 변환하는 동안 한글 창 숨기기</label>
       <label class="radio"><input type="checkbox" id="sBeep"> 모두 끝나면 알림음</label>
       <div class="radio">TXT 글자 인코딩 <select class="txt" id="sTxtEnc"><option value="utf-8">UTF-8 (권장)</option><option value="cp949">ANSI (CP949, 옛 프로그램용)</option></select></div>
@@ -648,7 +648,8 @@ function applySettingsUI() {
   $('#sTimeout').value = String(s.timeout_sec);
   $('#sRec').checked = s.recursive; $('#sHwpx').checked = s.include_hwpx_for_pdf;
   $('#sWord').checked = s.include_word; $('#sMsWord').checked = s.use_ms_word;
-  $('#sWordState').textContent = (S.env || {}).word_registered ? '(이 PC에 MS Word 있음)' : '(이 PC에 MS Word가 없어 한글로 변환)';
+  { const env = S.env || {};
+    $('#sWordState').textContent = env.word_registered ? '(이 PC에 MS Word 있음)' : env.lo_path ? '(MS Word 없음 · LibreOffice 사용)' : '(MS Word·LibreOffice 없음 → 한글로 변환)'; }
   $('#sHide').checked = s.hide_hwp; $('#sBeep').checked = s.beep_when_done; $('#sTxtEnc').value = s.txt_encoding;
   const dll = (S.env || {}).security_dll;
   $('#secState').innerHTML = dll ? `<b>등록됨</b> · ${esc(dll)}` : '<b>등록 안 됨</b>';
