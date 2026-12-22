@@ -4,6 +4,6 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import app  # noqa: E402
+import start  # noqa: E402  (받아 둔 업데이트 적용 → 앱 실행)
 
-app.main()
+start.run()

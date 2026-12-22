@@ -1,0 +1,9 @@
+{
+  "version": "1.4.0",
+  "date": "2026-12-22",
+  "notes": [
+    "PC에 설치: 시작 메뉴·바탕화면·보내기 메뉴, 윈도우 설치된 앱 목록에서 제거",
+    "자동 업데이트: GitHub에 새 버전이 올라오면 받아 두었다가 다음 실행 때 적용"
+  ],
+  "pip": [["webview", "pywebview"], ["win32com", "pywin32"], ["pypdf", "pypdf"], ["reportlab", "reportlab"], ["cryptography", "cryptography"]]
+}

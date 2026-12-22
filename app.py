@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-"""HWP&DOC 변환기 v1.3.0 - HWP·DOC(한글·Word) 문서를 PDF·HWP·HWPX·DOCX·TXT로 일괄 변환해 원본 폴더에 저장한다.
+"""HWP&DOC 변환기 v1.4.0 - HWP·DOC(한글·Word) 문서를 PDF·HWP·HWPX·DOCX·TXT로 일괄 변환해 원본 폴더에 저장한다.
 
 실행 방식
   * 창 모드(기본): pywebview 창. 끌어다 놓은 파일·폴더의 실제 경로를 받아 원본 폴더에 바로 저장.
   * 브라우저 모드(대체): pywebview가 없을 때 기본 브라우저로 열림. 파일·폴더 선택 버튼으로 추가.
 명령줄로 넘긴 경로(탐색기 '보내기' 메뉴 등)는 시작하자마자 변환 대기 목록에 올라간다.
+GitHub에 새 버전이 올라오면 updater.py가 받아 두고, 다음 실행 때(start.py) 적용한다.
 """
 import os
 import sys
@@ -22,6 +23,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 import converter as cv  # noqa: E402
 import watcher as wt  # noqa: E402
+import updater as up  # noqa: E402
 
 TITLE = 'HWP&DOC 변환기'
 UI_FILE = os.path.join(BASE, 'ui', 'index.html')
@@ -30,20 +32,7 @@ IPC_PORT = 51932          # 이미 켜진 앱에 경로를 넘길 때 쓰는 로
 APP_ID = 'jkwoo.HwpConverter'
 
 
-def _data_dir():
-    try:
-        probe = os.path.join(BASE, '.write_test')
-        with open(probe, 'w') as f:
-            f.write('ok')
-        os.remove(probe)
-        return BASE
-    except OSError:
-        d = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'HWP변환기')
-        os.makedirs(d, exist_ok=True)
-        return d
-
-
-DATA_DIR = _data_dir()
+DATA_DIR = up.data_dir(BASE)   # 앱 폴더에 쓸 수 있으면 앱 폴더, 아니면 %APPDATA%\HWP변환기
 LOG_DIR = os.path.join(DATA_DIR, 'logs')
 SETTINGS_FILE = os.path.join(DATA_DIR, 'settings.json')
 WATCH_STATE_FILE = os.path.join(DATA_DIR, 'watch_state.json')
@@ -113,6 +102,8 @@ class Api:
         self._dialog_lock = threading.Lock()
         self._window = None
         self._on_quit = None
+        self._updater = up.Updater(BASE, self._store.get, busy=self._jobs.busy)
+        self._updater.start()
         if self._store.get().get('autostart'):  # 이름이 바뀐 자동 실행 바로가기 다시 만들기
             try:
                 startup = os.path.join(os.environ.get('APPDATA', ''), 'Microsoft', 'Windows', 'Start Menu',
@@ -139,6 +130,7 @@ class Api:
             'version': cv.APP_VERSION, 'mode': self._mode, 'settings': self._store.get(),
             'env': cv.check_environment(), 'data_dir': DATA_DIR,
             'default_case_regex': cv.DEFAULT_CASE_REGEX, 'sample_path': SAMPLE_PATH,
+            'update': self._updater.status(), 'applied': self._updater.applied, 'install': install_info(),
         }
 
     def scan(self, paths, recursive=None, include_hwpx=None, include_word=None):
@@ -161,7 +153,41 @@ class Api:
             'active': sum(1 for w in s['watch_folders'] if w.get('enabled', True)),
             'last_scan': self._watcher.status['last_scan'], 'error': self._watcher.status['error'],
         }
+        st['update'] = self._updater.status()
         return st
+
+    # ---- 자동 업데이트
+    def check_update(self):
+        """'지금 확인': 자동 모드면 새 버전을 바로 받아 두고, 알림만 모드면 확인만 한다."""
+        mode = self._store.get().get('auto_update', 'auto')
+        return self._updater.check(download=(mode == 'auto'), force=True)
+
+    def download_update(self):
+        st = self._updater.check(download=True, force=True)
+        return st
+
+    def restart_for_update(self):
+        if self._jobs.busy():
+            return {'ok': False, 'msg': '변환이 진행 중입니다. 모두 끝난 뒤 다시 누르세요.'}
+        if self._updater.status()['state'] != 'ready':
+            return {'ok': False, 'msg': '받아 둔 새 버전이 없습니다.'}
+        args = [sys.executable, ENTRY_FILE, '--after-update']
+        if self._mode == 'browser':
+            args.append('--browser')
+        kw = {'cwd': BASE, 'close_fds': True}
+        if sys.platform == 'win32':
+            kw['creationflags'] = 0x00000008 | 0x00000200   # 이 앱이 닫혀도 계속 실행되게
+        else:
+            kw['start_new_session'] = True
+        try:
+            subprocess.Popen(args, **kw)
+        except OSError as e:
+            return {'ok': False, 'msg': '다시 시작하지 못했습니다: %s' % e}
+        self.quit()
+        return {'ok': True, 'mode': self._mode}
+
+    def open_changelog(self):
+        return self.open_url(up.CHANGELOG_URL)
 
     # ---- 파일 이름 규칙 미리보기
     def preview_name(self, pattern, date_format, case_regex, samples=None, ext='.pdf'):
@@ -249,7 +275,11 @@ class Api:
         return self._jobs.clear_finished()
 
     def save_settings(self, patch):
-        return self._store.update(patch)
+        before = self._store.get().get('auto_update')
+        data = self._store.update(patch)
+        if before == 'off' and data.get('auto_update') != 'off':
+            self._updater.check_soon()
+        return data
 
     def pick_files(self):
         return self._dialog('files')
@@ -340,6 +370,13 @@ class Api:
             return [os.path.normpath(r)] if r else []
         finally:
             root.destroy()
+
+
+def install_info():
+    """설치형(%LOCALAPPDATA%\\Programs)인지, 어디에 있는지."""
+    info = up._read_json(os.path.join(BASE, '.install.json'), {}) or {}
+    return {'path': BASE, 'installed': bool(info.get('installed_at')), 'dev': up.is_dev_copy(BASE),
+            'can_write': up.writable(BASE)}
 
 
 SAMPLE_PATH = os.path.join('D:' + os.sep if sys.platform == 'win32' else os.sep, '사건',
@@ -566,7 +603,9 @@ def main(argv=None):
     paths = [os.path.abspath(a) for a in argv[1:] if not a.startswith('--')]
 
     # 이미 켜져 있으면 경로만 넘기고 끝낸다 (탐색기 '보내기'로 여러 번 보낼 때)
-    if send_to_running_instance(paths):
+    if '--after-update' in flags:
+        up.wait_previous_exit()          # '지금 재시작': 이전 창이 완전히 닫힐 때까지 기다림
+    elif send_to_running_instance(paths):
         return
 
     mode = 'browser' if '--browser' in flags else 'window'

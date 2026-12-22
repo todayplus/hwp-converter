@@ -25,7 +25,7 @@ import subprocess
 import pdfops
 import docxfix
 
-APP_VERSION = '1.3.0'
+APP_VERSION = '1.4.0'
 
 FORMATS = {
     'pdf': {'label': 'PDF', 'ext': '.pdf', 'save': ['PDF']},
@@ -97,6 +97,8 @@ DEFAULT_SETTINGS = {
     'word_engine': 'hwp',           # Word 문서 변환 프로그램: hwp(한글, 기본 — MS Office 불필요) | auto(MS Word → LibreOffice → 한글)
     'txt_encoding': 'utf-8',        # utf-8 | cp949
     'beep_when_done': True,
+    # 업데이트
+    'auto_update': 'auto',          # auto(새 버전을 받아 두고 다음 실행 때 적용) | notify(알림만) | off
 }
 
 SKIP_DIR_NAMES = {'$recycle.bin', 'system volume information', '.git', 'node_modules', '__pycache__'}
@@ -1071,6 +1073,11 @@ class JobManager:
             self._batches = {k: v for k, v in self._batches.items() if k in alive}
             self._epoch += 1
         return removed
+
+    def busy(self):
+        """대기·변환 중인 작업이 있으면 True (업데이트 재시작 판단용)."""
+        with self._lock:
+            return any(i['status'] in ('queued', 'running') for i in self._items)
 
     def shutdown(self):
         self.cancel()

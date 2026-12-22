@@ -6,3 +6,6 @@ logs/
 __pycache__/
 *.pyc
 ~hwpconv_*
+# 자동 업데이트·설치 때 생기는 파일
+update/
+.install.json

@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title HWP Converter Setup
+title HWP DOC Converter Setup
 
 set "PY="
 rem 1) Python launcher (py)

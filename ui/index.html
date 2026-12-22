@@ -223,6 +223,13 @@ select.txt{padding:0 6px}
 .subbox.off{display:none}
 .kv{font-size:12px;color:var(--ink3);word-break:break-all}
 .kv b{color:var(--ink2);font-weight:600}
+.upd{display:flex;flex-direction:column;gap:8px}
+.upd .updrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.upd .updnow{font-size:13px;color:var(--ink2);line-height:1.6} .upd .updnow b{color:var(--ink)}
+.upd ul,.banner ul{margin:4px 0 0;padding-left:18px} .upd li,.banner li{margin:1px 0}
+.banner .acts{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+.banner.ok{background:#E7F6EE;border-color:#BFE6CF;color:#11603A}
+.restarting{position:fixed;inset:0;background:rgba(243,245,249,.94);display:flex;align-items:center;justify-content:center;z-index:99;font-size:15px;color:var(--ink2)}
 details summary{cursor:pointer;font-size:12.5px;color:var(--ink2);margin-top:8px}
 code{font-family:Consolas,"D2Coding",monospace;font-size:11.5px;background:#F2F4F8;padding:1px 5px;border-radius:5px}
 a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
@@ -320,7 +327,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
       </div>
     </section>
   </main>
-  <div class="foot"><span id="ver">v1.3.0</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
+  <div class="foot"><span id="ver">v1.4.0</span><span id="verUpd"></span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
 </div>
 
 <div class="overlay" id="overlay"><div>여기에 놓으면 HWP·DOC 문서를 변환 목록에 추가합니다</div></div>
@@ -366,7 +373,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
   <div class="dnav" id="dnav">
     <button data-goto="secFmt">형식</button><button data-goto="secSave">저장 위치</button><button data-goto="secName">파일 이름</button>
     <button data-goto="secPdf">PDF 옵션</button><button data-goto="secMerge">합본</button><button data-goto="secWatch">감시 폴더</button>
-    <button data-goto="secEtc">기타</button><button data-goto="secSec">보안 창</button>
+    <button data-goto="secEtc">기타</button><button data-goto="secSec">보안 창</button><button data-goto="secInfo">업데이트</button>
   </div>
   <div class="db" id="db">
     <div class="sec" id="secFmt">
@@ -475,6 +482,18 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
     </div>
 
     <div class="sec" id="secInfo">
+      <h4>업데이트</h4>
+      <div class="upd">
+        <div class="updnow" id="updNow"></div>
+        <div class="radio" style="margin:0">새 버전 받기 <span class="seg" id="sUpd"><button data-v="auto">자동 (권장)</button><button data-v="notify">알림만</button><button data-v="off">끄기</button></span></div>
+        <div class="updrow"><button class="btn sm" id="updCheck">지금 확인</button><button class="btn pri sm" id="updGet" hidden>받기</button><button class="btn pri sm" id="updRestart" hidden>지금 다시 시작해 적용</button><a class="lnk" id="updLog">변경 내용 보기</a></div>
+        <div class="kv" id="updMsg"></div>
+      </div>
+      <p class="d"><b>자동</b>: GitHub(todayplus/hwp-converter)에 새 버전이 올라오면 앱이 알아서 받아 두고, <b>다음에 앱을 켤 때</b> 적용합니다. 변환 중에는 아무것도 바꾸지 않으며, 설정·감시 폴더·변환 기록은 그대로 둡니다. 켜 둔 동안에는 6시간마다 확인합니다. 적용하다 문제가 생기면 이전 버전으로 되돌립니다.</p>
+      <p class="d" id="updWhere"></p>
+    </div>
+
+    <div class="sec" id="secLog">
       <h4>기록 · 정보</h4>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="sLogs">변환 기록 폴더 열기</button><button class="btn sm danger" id="sQuit" hidden>앱 종료</button></div>
       <p class="d" id="sInfo"></p>
@@ -606,6 +625,70 @@ function wordFailBanner(reason) {
   const lk = el.querySelector('#loLink'); if (lk) lk.onclick = () => bridge.call('open_url', 'https://www.libreoffice.org/download/download-libreoffice/');
   $('#banners').appendChild(el);
   $('#sWordState').textContent = '(MS Word가 작동하지 않아 이번 실행에서는 건너뜀)';
+}
+
+/* ---------------- 업데이트 */
+const UPD_STATE = {idle: '확인 전', checking: '확인하는 중…', latest: '최신 버전입니다', available: '새 버전이 있습니다', downloading: '새 버전을 받는 중…', ready: '새 버전을 받아 두었습니다', error: '확인하지 못했습니다'};
+function notesHTML(notes) { return notes && notes.length ? '<ul>' + notes.slice(0, 6).map(n => `<li>${esc(n)}</li>`).join('') + '</ul>' : ''; }
+function renderUpdate(u) {
+  if (!u) return; S.upd = u;
+  const when = u.checked_at ? new Date(u.checked_at * 1000).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+  let line = `지금 <b>v${esc(u.current)}</b>`;
+  if (u.state === 'ready') line += ` · 받아 둔 새 버전 <b>v${esc(u.ready)}</b> — 다음 실행 때 적용`;
+  else if (u.latest && u.state !== 'latest') line += ` · 최신 <b>v${esc(u.latest)}</b>`;
+  if (u.state !== 'ready') line += ` · ${UPD_STATE[u.state] || ''}`;
+  line += (when && !['checking', 'downloading'].includes(u.state) ? ` <span class="muted">(${when} 확인)</span>` : '');
+  $('#updNow').innerHTML = line;
+  $$('#sUpd button').forEach(b => b.classList.toggle('on', b.dataset.v === u.mode));
+  $('#updCheck').disabled = ['checking', 'downloading'].includes(u.state);
+  $('#updGet').hidden = !(u.state === 'available' && !u.dev && u.can_write);
+  $('#updGet').textContent = u.latest ? `v${u.latest} 받기` : '받기';
+  $('#updRestart').hidden = u.state !== 'ready';
+  $('#updMsg').innerHTML = (u.error ? `<span style="color:var(--warn)">${esc(u.error)}</span>` : '') +
+    (u.state === 'ready' ? notesHTML(u.ready_notes) : u.state === 'available' ? notesHTML(u.notes) : '');
+  $('#verUpd').innerHTML = u.state === 'ready' ? ` · <a class="lnk" data-goto="secInfo">새 버전 v${esc(u.ready)} 준비됨</a>` : u.state === 'available' && u.mode !== 'off' ? ` · <a class="lnk" data-goto="secInfo">새 버전 v${esc(u.latest)}</a>` : '';
+  updBanner(u);
+}
+function updBanner(u) {
+  const key = u.state + ':' + (u.ready || u.latest);
+  const show = (u.state === 'ready' || (u.state === 'available' && u.mode === 'notify' && !u.dev && u.can_write)) && S.updDismissed !== key;
+  let el = $('#updBanner');
+  if (!show) { if (el) el.remove(); return; }
+  if (el && el.dataset.key === key) return;
+  if (!el) { el = document.createElement('div'); el.id = 'updBanner'; $('#banners').prepend(el); }
+  el.dataset.key = key; el.className = 'banner info';
+  const ready = u.state === 'ready';
+  el.innerHTML = `<div><b>${ready ? `새 버전 v${esc(u.ready)}을 받아 두었습니다.` : `새 버전 v${esc(u.latest)}이 나왔습니다.`}</b> ` +
+    (ready ? '다음에 앱을 켤 때 자동으로 적용됩니다. 지금 바로 바꾸려면 ‘다시 시작’을 누르세요.' : '받아 두면 다음에 앱을 켤 때 적용됩니다.') +
+    notesHTML(ready ? u.ready_notes : u.notes) +
+    `<div class="acts">${ready ? '<button class="btn pri sm" data-act="restart">지금 다시 시작</button>' : '<button class="btn pri sm" data-act="get">받기</button>'}<button class="btn sm" data-act="log">변경 내용</button></div></div><button class="x" title="닫기">×</button>`;
+  el.querySelector('.x').onclick = () => { S.updDismissed = key; el.remove(); };
+  el.querySelector('[data-act=log]').onclick = () => bridge.call('open_changelog');
+  const r = el.querySelector('[data-act=restart]'); if (r) r.onclick = restartForUpdate;
+  const g = el.querySelector('[data-act=get]'); if (g) g.onclick = getUpdate;
+}
+async function checkUpdate() {
+  renderUpdate({...S.upd, state: 'checking'});
+  try {
+    const u = await bridge.call('check_update'); renderUpdate(u);
+    if (u.state === 'latest') toast(`최신 버전(v${esc(u.current)})입니다.`, 'ok');
+  } catch (e) { toast('확인하지 못했습니다: ' + esc(e.message), 'err'); }
+}
+async function getUpdate() {
+  renderUpdate({...S.upd, state: 'downloading'});
+  try {
+    const u = await bridge.call('download_update'); renderUpdate(u);
+    if (u.state === 'ready') toast(`v${esc(u.ready)}을 받았습니다. 다음 실행 때 적용됩니다.`, 'ok');
+  } catch (e) { toast('받지 못했습니다: ' + esc(e.message), 'err'); }
+}
+async function restartForUpdate() {
+  try {
+    const r = await bridge.call('restart_for_update');
+    if (!r.ok) { toast(esc(r.msg), 'warn', 6000); return; }
+    const ov = document.createElement('div'); ov.className = 'restarting';
+    ov.innerHTML = '<div>새 버전을 적용하고 다시 시작합니다…' + (r.mode === 'browser' ? '<br><span style="font-size:13px">새 탭이 열리면 이 탭은 닫아도 됩니다.</span>' : '') + '</div>';
+    document.body.appendChild(ov);
+  } catch (e) { toast('다시 시작하지 못했습니다: ' + esc(e.message), 'err'); }
 }
 
 /* ---------------- 설정 */
@@ -779,6 +862,7 @@ function resetList() {
 
 function applyState(st) {
   if (st.full) resetList();
+  if (st.update && (!S.upd || JSON.stringify(st.update) !== S.updJson)) { S.updJson = JSON.stringify(st.update); renderUpdate(st.update); }
   let watchNew = 0;
   for (const it of st.items) {
     if (!S.seenIds.has(it.id)) { S.seenIds.add(it.id); if (it.source === 'watch' && it.kind === 'file' && it.status === 'queued') watchNew++; }
@@ -1089,6 +1173,9 @@ function bind() {
   $('#sHwpx').onchange = () => saveSettings({include_hwpx_for_pdf: $('#sHwpx').checked});
   $('#sWord').onchange = () => saveSettings({include_word: $('#sWord').checked});
   $('#sWordEng').onclick = e => { const b = e.target.closest('button'); if (b) saveSettings({word_engine: b.dataset.v}); };
+  $('#sUpd').onclick = async e => { const b = e.target.closest('button'); if (!b) return; await saveSettings({auto_update: b.dataset.v}); if (S.upd) renderUpdate({...S.upd, mode: b.dataset.v}); };
+  $('#updCheck').onclick = checkUpdate; $('#updGet').onclick = getUpdate; $('#updRestart').onclick = restartForUpdate;
+  $('#updLog').onclick = () => bridge.call('open_changelog');
   $('#sHide').onchange = () => { saveSettings({hide_hwp: $('#sHide').checked}); toast('한글이 다음에 새로 실행될 때부터 적용됩니다.'); };
   $('#sBeep').onchange = () => saveSettings({beep_when_done: $('#sBeep').checked});
   $('#sTxtEnc').onchange = () => saveSettings({txt_encoding: $('#sTxtEnc').value});
@@ -1114,7 +1201,19 @@ async function boot() {
     $('#modeNote').textContent = S.mode === 'browser' ? '브라우저 모드' : '';
     $('#sInfo').innerHTML = `버전 v${esc(info.version)} · 설정·기록 위치: <code>${esc(info.data_dir)}</code><br>원본 문서는 읽기만 하고 절대 수정하지 않습니다.`;
     $('#sQuit').hidden = S.mode !== 'browser';
+    const ins = info.install || {};
+    $('#updWhere').innerHTML = ins.dev ? '개발용 폴더(git)에서 실행 중이라 자동 업데이트는 하지 않습니다.' :
+      !ins.can_write ? '<span style="color:var(--warn)">이 앱 폴더에는 쓸 수 없어 자동 업데이트를 할 수 없습니다. <code>설치.bat</code>으로 다시 설치하세요.</span>' :
+      ins.installed ? `설치 위치: <code>${esc(ins.path)}</code> · 지우려면 윈도우 <b>설정 → 앱 → 설치된 앱 → HWP&amp;DOC 변환기 → 제거</b>` :
+      `지금은 압축을 푼 폴더(<code>${esc(ins.path)}</code>)에서 실행 중입니다. <code>설치.bat</code>을 실행하면 PC에 설치되어 시작 메뉴·설치된 앱 목록에 등록됩니다.`;
     applySettingsUI(); renderBanners();
+    renderUpdate(info.update);
+    if (info.applied && info.applied.to) {
+      const el = document.createElement('div'); el.className = 'banner ok';
+      el.innerHTML = `<div><b>v${esc(info.applied.from)} → v${esc(info.applied.to)}로 업데이트했습니다.</b>${notesHTML(info.applied.notes)}</div><button class="x" title="닫기">×</button>`;
+      el.querySelector('.x').onclick = () => el.remove();
+      $('#banners').prepend(el);
+    }
   } catch (e) { toast('앱을 시작하지 못했습니다: ' + esc(e.message), 'err', 10000); return; }
   poll();
 }

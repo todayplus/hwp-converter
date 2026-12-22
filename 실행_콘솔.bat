@@ -6,5 +6,5 @@ cd /d "%~dp0"
 set "PY="
 if exist "%~dp0python_path.txt" set /p PY=<"%~dp0python_path.txt"
 if not defined PY set "PY=python"
-"%PY%" "%~dp0app.py" %*
+"%PY%" "%~dp0start.py" %*
 if errorlevel 1 pause
