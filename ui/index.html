@@ -320,7 +320,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
       </div>
     </section>
   </main>
-  <div class="foot"><span id="ver">v1.2.4</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
+  <div class="foot"><span id="ver">v1.3.0</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
 </div>
 
 <div class="overlay" id="overlay"><div>여기에 놓으면 HWP·DOC 문서를 변환 목록에 추가합니다</div></div>
@@ -459,8 +459,9 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
       <label class="radio"><input type="checkbox" id="sRec"> 폴더를 넣으면 하위 폴더까지 찾기</label>
       <label class="radio"><input type="checkbox" id="sHwpx"> HWPX 파일도 변환 대상에 넣기</label>
       <label class="radio"><input type="checkbox" id="sWord"> Word(DOC·DOCX) 문서도 변환 대상에 넣기</label>
-      <label class="radio"><input type="checkbox" id="sMsWord"> Word 문서의 PDF·DOCX·TXT는 MS Word로 만들기 (없으면 LibreOffice) <span class="muted" id="sWordState"></span></label>
-      <p class="d" style="margin:0 0 6px 24px">MS Word(없으면 LibreOffice)로 만들면 Word에서 보던 모양 그대로 PDF가 됩니다. 둘 다 없으면 한글로 바꾸는데, 이때 1쪽 레터헤드처럼 큰 머리말은 잘리지 않게 본문 위쪽에 고정해 넣습니다. Word 문서를 HWP·HWPX로 바꿀 때는 항상 한글을 씁니다. 형식 선택 창에서는 문서 종류를 그때그때 켜고 끌 수 있습니다.</p>
+      <div class="radio">Word 문서 변환 프로그램 <span class="seg" id="sWordEng"><button data-v="hwp">한글 (기본)</button><button data-v="auto">MS Word·LibreOffice 먼저</button></span></div>
+      <div class="kv" id="sWordState" style="margin:2px 0 0 24px"></div>
+      <p class="d" style="margin:2px 0 6px 24px">기본은 Word 문서도 <b>한글</b>로 변환합니다 — MS Office가 없어도 됩니다. 1쪽 레터헤드처럼 위쪽 여백보다 큰 머리말은 잘리지 않게 본문 위쪽에 고정해 넣습니다. MS Word나 LibreOffice가 제대로 설치된 PC에서는 ‘먼저’로 바꾸면 Word에서 보던 모양 그대로 PDF·DOCX·TXT를 만들고, 실패하면 한글로 다시 만듭니다. Word 문서를 HWP·HWPX로 바꿀 때는 항상 한글을 씁니다.</p>
       <label class="radio"><input type="checkbox" id="sHide"> 변환하는 동안 한글 창 숨기기</label>
       <label class="radio"><input type="checkbox" id="sBeep"> 모두 끝나면 알림음</label>
       <div class="radio">TXT 글자 인코딩 <select class="txt" id="sTxtEnc"><option value="utf-8">UTF-8 (권장)</option><option value="cp949">ANSI (CP949, 옛 프로그램용)</option></select></div>
@@ -600,7 +601,7 @@ function wordFailBanner(reason) {
   el.innerHTML = '<div><b>이 PC의 MS Word가 변환에 실패해, 이번 실행 동안 Word 문서는 ' + (env.lo_path ? 'LibreOffice' : '한글') + '로 변환합니다.</b>' +
     (reason ? ` <span style="opacity:.75">(${esc(reason)})</span>` : '') +
     (env.lo_path ? '' : '<br>Word에서 보던 모양 그대로 PDF를 만들려면 무료 프로그램 <b>LibreOffice</b>를 설치하세요 — 설치하면 자동으로 씁니다. <a class="lnk" id="loLink">내려받기 페이지 열기</a>') +
-    ' · 매번 Word를 거치지 않으려면 <a class="lnk" data-goto="secEtc">설정 → 기타</a>에서 ‘MS Word로 만들기’를 끄세요.</div><button class="x" title="닫기">×</button>';
+    ' · 매번 Word를 거치지 않으려면 <a class="lnk" data-goto="secEtc">설정 → 기타</a>에서 ‘Word 문서 변환 프로그램’을 ‘한글’로 바꾸세요.</div><button class="x" title="닫기">×</button>';
   el.querySelector('.x').onclick = () => el.remove();
   const lk = el.querySelector('#loLink'); if (lk) lk.onclick = () => bridge.call('open_url', 'https://www.libreoffice.org/download/download-libreoffice/');
   $('#banners').appendChild(el);
@@ -662,9 +663,10 @@ function applySettingsUI() {
 
   $('#sTimeout').value = String(s.timeout_sec);
   $('#sRec').checked = s.recursive; $('#sHwpx').checked = s.include_hwpx_for_pdf;
-  $('#sWord').checked = s.include_word; $('#sMsWord').checked = s.use_ms_word;
-  { const env = S.env || {};
-    $('#sWordState').textContent = env.word_registered ? '(이 PC에 MS Word 있음)' : env.lo_path ? '(MS Word 없음 · LibreOffice 사용)' : '(MS Word·LibreOffice 없음 → 한글로 변환)'; }
+  $('#sWord').checked = s.include_word;
+  $$('#sWordEng button').forEach(b => b.classList.toggle('on', b.dataset.v === s.word_engine));
+  if (!S.wordFailNoted) { const env = S.env || {};
+    $('#sWordState').textContent = '이 PC: 한글 ' + (env.hwp_registered ? '있음' : '없음') + ' · MS Word ' + (env.word_registered ? '있음' : '없음') + ' · LibreOffice ' + (env.lo_path ? '있음' : '없음'); }
   $('#sHide').checked = s.hide_hwp; $('#sBeep').checked = s.beep_when_done; $('#sTxtEnc').value = s.txt_encoding;
   const dll = (S.env || {}).security_dll;
   $('#secState').innerHTML = dll ? `<b>등록됨</b> · ${esc(dll)}` : '<b>등록 안 됨</b>';
@@ -1086,7 +1088,7 @@ function bind() {
   $('#sRec').onchange = () => saveSettings({recursive: $('#sRec').checked});
   $('#sHwpx').onchange = () => saveSettings({include_hwpx_for_pdf: $('#sHwpx').checked});
   $('#sWord').onchange = () => saveSettings({include_word: $('#sWord').checked});
-  $('#sMsWord').onchange = () => saveSettings({use_ms_word: $('#sMsWord').checked});
+  $('#sWordEng').onclick = e => { const b = e.target.closest('button'); if (b) saveSettings({word_engine: b.dataset.v}); };
   $('#sHide').onchange = () => { saveSettings({hide_hwp: $('#sHide').checked}); toast('한글이 다음에 새로 실행될 때부터 적용됩니다.'); };
   $('#sBeep').onchange = () => saveSettings({beep_when_done: $('#sBeep').checked});
   $('#sTxtEnc').onchange = () => saveSettings({txt_encoding: $('#sTxtEnc').value});

@@ -25,7 +25,7 @@ import subprocess
 import pdfops
 import docxfix
 
-APP_VERSION = '1.2.4'
+APP_VERSION = '1.3.0'
 
 FORMATS = {
     'pdf': {'label': 'PDF', 'ext': '.pdf', 'save': ['PDF']},
@@ -93,7 +93,8 @@ DEFAULT_SETTINGS = {
     'hide_hwp': True,
     'include_hwpx_for_pdf': False,  # HWPX 문서도 변환 대상 (이름은 v1.0과 호환)
     'include_word': True,           # Word(DOC·DOCX) 문서도 변환 대상
-    'use_ms_word': True,            # Word 문서의 PDF·DOCX·TXT는 MS Word로 (설치되어 있으면)
+    'use_ms_word': True,            # (v1.2 호환용, 쓰지 않음)
+    'word_engine': 'hwp',           # Word 문서 변환 프로그램: hwp(한글, 기본 — MS Office 불필요) | auto(MS Word → LibreOffice → 한글)
     'txt_encoding': 'utf-8',        # utf-8 | cp949
     'beep_when_done': True,
 }
@@ -1141,7 +1142,7 @@ class JobManager:
         """Word 문서의 PDF·DOCX·TXT: MS Word → LibreOffice → 한글. 그 밖에는 한글."""
         s = self._get_settings()
         order = []
-        if input_kind(src) in WORD_KINDS and fmt in ('pdf', 'docx', 'txt') and s.get('use_ms_word', True):
+        if input_kind(src) in WORD_KINDS and fmt in ('pdf', 'docx', 'txt') and s.get('word_engine') == 'auto':
             if not self._word_failed and word_available():
                 order.append('word')
             if 'lo' not in self._failed_kinds and lo_path():
