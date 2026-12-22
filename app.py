@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""HWP&DOC 변환기 v1.2.3 - HWP·DOC(한글·Word) 문서를 PDF·HWP·HWPX·DOCX·TXT로 일괄 변환해 원본 폴더에 저장한다.
+"""HWP&DOC 변환기 v1.2.4 - HWP·DOC(한글·Word) 문서를 PDF·HWP·HWPX·DOCX·TXT로 일괄 변환해 원본 폴더에 저장한다.
 
 실행 방식
   * 창 모드(기본): pywebview 창. 끌어다 놓은 파일·폴더의 실제 경로를 받아 원본 폴더에 바로 저장.

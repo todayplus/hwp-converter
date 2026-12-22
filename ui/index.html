@@ -320,7 +320,7 @@ a.lnk{color:var(--pri);cursor:pointer;text-decoration:underline}
       </div>
     </section>
   </main>
-  <div class="foot"><span id="ver">v1.2.3</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
+  <div class="foot"><span id="ver">v1.2.4</span><span>·</span><span>© 2026 jkwoo</span><span class="sp"></span><span id="modeNote"></span></div>
 </div>
 
 <div class="overlay" id="overlay"><div>여기에 놓으면 HWP·DOC 문서를 변환 목록에 추가합니다</div></div>
@@ -592,6 +592,21 @@ function securityBanner() {
   $('#banners').appendChild(el);
 }
 
+function wordFailBanner(reason) {
+  S.wordFailNoted = true;
+  const env = S.env || {};
+  const el = document.createElement('div');
+  el.className = 'banner warn';
+  el.innerHTML = '<div><b>이 PC의 MS Word가 변환에 실패해, 이번 실행 동안 Word 문서는 ' + (env.lo_path ? 'LibreOffice' : '한글') + '로 변환합니다.</b>' +
+    (reason ? ` <span style="opacity:.75">(${esc(reason)})</span>` : '') +
+    (env.lo_path ? '' : '<br>Word에서 보던 모양 그대로 PDF를 만들려면 무료 프로그램 <b>LibreOffice</b>를 설치하세요 — 설치하면 자동으로 씁니다. <a class="lnk" id="loLink">내려받기 페이지 열기</a>') +
+    ' · 매번 Word를 거치지 않으려면 <a class="lnk" data-goto="secEtc">설정 → 기타</a>에서 ‘MS Word로 만들기’를 끄세요.</div><button class="x" title="닫기">×</button>';
+  el.querySelector('.x').onclick = () => el.remove();
+  const lk = el.querySelector('#loLink'); if (lk) lk.onclick = () => bridge.call('open_url', 'https://www.libreoffice.org/download/download-libreoffice/');
+  $('#banners').appendChild(el);
+  $('#sWordState').textContent = '(MS Word가 작동하지 않아 이번 실행에서는 건너뜀)';
+}
+
 /* ---------------- 설정 */
 function ftogHTML(selected) {
   return FORMAT_ORDER.map(f => `<button data-f="${f}" class="${(selected || []).includes(f) ? 'on' : ''}">${FMT[f]}</button>`).join('');
@@ -800,6 +815,7 @@ function applyState(st) {
   if (env.mock) { cls = 'mock'; label = '모의 엔진 · ' + label; }
   pill.className = 'pill ' + cls; pill.querySelector('span').textContent = label; pill.title = st.engine.msg || '';
   if (st.engine.state === 'ready' && st.engine.security_ok === false && !env.security_dll) securityBanner();
+  if (st.engine.word_failed && !S.wordFailNoted) wordFailBanner(st.engine.fallback_reason);
   if (st.engine.state === 'error' && st.engine.msg && S.lastEngineErr !== st.engine.msg) { S.lastEngineErr = st.engine.msg; toast(esc(st.engine.msg), 'err', 8000); }
 
   if (S.wasActive && !active && total) {

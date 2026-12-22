@@ -25,7 +25,7 @@ import subprocess
 import pdfops
 import docxfix
 
-APP_VERSION = '1.2.3'
+APP_VERSION = '1.2.4'
 
 FORMATS = {
     'pdf': {'label': 'PDF', 'ext': '.pdf', 'save': ['PDF']},
@@ -589,6 +589,9 @@ class MockEngine:
             while not self._killed and time.time() - t0 < 600:
                 time.sleep(0.1)
             raise EngineError('RPC 서버를 사용할 수 없습니다')
+        if self.name == '모의 Word' and os.environ.get('HWPCONV_MOCK_WORDFAIL') == '1':
+            time.sleep(0.3)
+            raise EngineError('Word가 PDF로 저장하지 못했습니다: 원격 프로시저를 호출하지 못했습니다. (-2147023170)')
         if 'fail' in base or '실패' in base:
             raise EngineError('문서를 열지 못했습니다 (암호가 걸렸거나 손상된 문서일 수 있음)')
         notes = []
@@ -832,13 +835,34 @@ def word_available():
     if is_mock():
         return os.environ.get('HWPCONV_MOCK_NOWORD') != '1'
     if _WORD_OK is None:
-        try:
-            import winreg
-            winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, 'Word.Application').Close()
-            _WORD_OK = True
-        except Exception:
-            _WORD_OK = False
+        _WORD_OK = _word_exe_ok()
     return _WORD_OK
+
+
+def _word_exe_ok():
+    """Word.Application 등록이 있고, 등록된 WINWORD.EXE가 실제로 있는지 본다
+    (Office를 지운 뒤 등록만 남은 PC에서 Word로 보냈다가 실패하는 것을 막는다)."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r'Word.Application\CLSID') as k:
+            clsid = winreg.QueryValue(k, None)
+    except Exception:
+        return False
+    cmd = ''
+    for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+        try:
+            with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r'CLSID\%s\LocalServer32' % clsid, 0,
+                                winreg.KEY_READ | view) as k:
+                cmd = winreg.QueryValue(k, None) or ''
+            if cmd:
+                break
+        except Exception:
+            continue
+    if not cmd:
+        return True  # 경로를 못 읽으면 등록만 보고 판단
+    cmd = cmd.strip()
+    exe = cmd[1:cmd.index('"', 1)] if cmd.startswith('"') else re.split(r'\s+[/-]', cmd)[0]
+    return os.path.isfile(os.path.expandvars(exe))
 
 
 def check_environment():
@@ -933,6 +957,7 @@ class JobManager:
         self._cur_engine = None
         self._word_failed = False
         self._failed_kinds = set()
+        self.last_fallback_reason = ''
         self._current = None
         self.engine_state = 'idle'     # idle | starting | ready | error
         self.engine_name = '한글'
@@ -980,7 +1005,8 @@ class JobManager:
             return {'epoch': self._epoch, 'rev': self._rev, 'full': full, 'items': items, 'counts': counts,
                     'total': len(self._items), 'current': current,
                     'engine': {'state': self.engine_state, 'msg': self.engine_msg, 'security_ok': self.security_ok,
-                               'name': self.engine_name, 'running': sorted(self._engines)},
+                               'name': self.engine_name, 'running': sorted(self._engines),
+                               'word_failed': self._word_failed, 'fallback_reason': self.last_fallback_reason},
                     'now': time.time()}
 
     # ---- 명령
@@ -1086,6 +1112,30 @@ class JobManager:
         if not self._engines:
             self.engine_state, self.engine_msg = 'idle', ''
         self._rev_bump()
+
+    def _fallback_engine(self, failed, order):
+        """실패한 엔진을 이번 실행 동안 빼고, 순서상 다음 엔진을 띄워 (엔진, 종류)로 돌려준다."""
+        if failed == 'word':
+            self._word_failed = True
+        else:
+            self._failed_kinds.add(failed)
+        eng = self._engines.get(failed)
+        if eng is not None:
+            try:
+                eng.kill()  # 멈췄을 수 있으므로 이 앱이 띄운 프로세스만 먼저 정리
+            except Exception:
+                pass
+        self._stop_engine(failed)
+        rest = order[order.index(failed) + 1:] if failed in order else ['hwp']
+        for k in rest:
+            try:
+                return self._get_engine(k), k
+            except Exception:
+                if k == 'word':
+                    self._word_failed = True
+                elif k != 'hwp':
+                    self._failed_kinds.add(k)
+        return None
 
     def _engine_order(self, src, fmt):
         """Word 문서의 PDF·DOCX·TXT: MS Word → LibreOffice → 한글. 그 밖에는 한글."""
@@ -1230,6 +1280,23 @@ class JobManager:
                 _silent_remove(tmp)
                 _silent_remove(tmp2)
                 killed = item.get('_killed')
+                if ekind in ('word', 'lo'):
+                    # MS Word·LibreOffice가 실패하면(설치가 깨졌거나 정품 인증 창 등) 이번 실행 동안은
+                    # 쓰지 않고, 같은 문서를 다음 프로그램(LibreOffice → 한글)으로 바로 다시 변환한다
+                    failed_name = {'word': 'MS Word', 'lo': 'LibreOffice'}[ekind]
+                    reason = str(e) if isinstance(e, EngineError) else str(e)
+                    print('[%s 실패 → 다음 프로그램] %s | %s' % (failed_name, src, reason), file=sys.stderr, flush=True)
+                    self.last_fallback_reason = '%s: %s' % (failed_name, reason[:200])
+                    nxt = self._fallback_engine(ekind, order)
+                    if nxt:
+                        eng, ekind = nxt
+                        self._cur_engine = eng
+                        item.pop('_killed', None)
+                        item['started'] = time.time()
+                        notes = [n for n in notes if n not in ('MS Word로 변환', 'LibreOffice로 변환')]
+                        notes.append('%s 실패 → %s 다시 변환' % (failed_name, {'lo': 'LibreOffice로', 'hwp': '한글로'}[ekind]))
+                        attempt = 0
+                        continue
                 if killed:
                     self._stop_engine(ekind)
                     self._fail(item, '%d초 넘게 응답이 없어 건너뜀 (%s을 다시 시작함)'
@@ -1242,8 +1309,8 @@ class JobManager:
                                     and other.get('batch') == item.get('batch')):
                                 self._fail(other, '같은 문서가 앞 형식에서 응답이 없어 건너뜀')
                     return
-                if attempt == 1 and not eng.alive():
-                    try:  # 한글(Word)이 비정상 종료됐으면 다시 띄워 한 번 더 시도
+                if attempt == 1 and ekind == 'hwp' and not eng.alive():
+                    try:  # 한글이 비정상 종료됐으면 다시 띄워 한 번 더 시도
                         self._stop_engine(ekind)
                         eng = self._cur_engine = self._get_engine(ekind)
                         continue
